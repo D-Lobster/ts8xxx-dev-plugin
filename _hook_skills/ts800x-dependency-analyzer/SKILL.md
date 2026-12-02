@@ -1,6 +1,6 @@
 ---
 name: ts800x-dependency-analyzer
-description: 在 TS800X 改动前后分析变更文件、直接函数/全局引用、头文件 include 传播和工程配置风险，输出 JSON 波及面报告；必须结合人工调用链审查。
+description: Analyze TS800X change impact when risk, formal module completion or delivery requires it. Use for call/include graph, shared state, public API impact and regression scope; read-only, never modify source, and do not force a full report for every L1 edit.
 ---
 
 # TS800X Dependency Analyzer
@@ -13,12 +13,20 @@ powershell -NoProfile -File "<skill-dir>\analyze_dependencies.ps1" `
 
 # 限定文件
 powershell -NoProfile -File "<skill-dir>\analyze_dependencies.ps1" `
-  -Files "APP/modules/a.c,APP/include/a.h" -ProjectRoot <project>
+  -Files "<relative-source-path>,<relative-header-path>" -ProjectRoot <project>
 ```
 
 报告 schema 3 包含全部 changed files、非 C/H 配置改动、提取到的函数/`g_` 全局、直接调用者、
 头文件 include dependent、`file:line` 推导证据、人工复核标记和总风险。SDK、`.uvprojx`、
 linker/scatter 改动自动提高风险。
+
+## 证据复用与触发
+
+- L1 局部低风险修改不强制生成全工程依赖报告；按 `WORKFLOW.md` 的风险边界决定是否分析。
+- 正式模块完成/正式交付按工作流要求生成或核验依赖报告。
+- 仅当源码、工程配置、SDK、工具链或分析范围指纹一致，且报告可解析、报告 hash 一致时复用已有报告。
+- 输入或分析范围变化、报告缺失/损坏、涉及公共接口/ISR/协议/Flash/低功耗等风险时，重新分析受影响范围。
+- 复用报告不代表跳过人工复核；函数指针、宏分发、条件编译等局限仍按本文件“局限”处理。
 
 ## 局限
 

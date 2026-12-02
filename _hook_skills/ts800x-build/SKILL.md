@@ -1,6 +1,6 @@
 ---
 name: ts800x-build
-description: 使用 Keil MDK UV4 编译 TS800X .uvprojx，并严格验证进程退出码、0 Error/0 Warning 汇总和本次新生成的非空 HEX/BIN；用于编译、链接和产物问题。
+description: 用于 TS800X Keil MDK UV4/.uvprojx 工程的编译、链接及 HEX/BIN 新鲜度验证。仅在目标工程确实使用 Keil 时调用本脚本；其他 SDK/工具链必须按实际构建入口验证，不伪称 UV4 支持。
 ---
 
 # TS800X MDK Build
@@ -17,38 +17,23 @@ powershell -NoProfile -File "<skill-dir>\build.ps1" `
 
 UV4 进程退出码为 0、且日志存在明确的 Keil `0 Error(s), 0 Warning(s)` 汇总，是两种构建模式的共同前提。产物校验按模式区分：
 
-- **增量构建（`-b`，默认）**：若 Keil 无需重新链接（源码无改动），允许复用已存在的非空 HEX/BIN 并判定通过；仅当编译成功但产物缺失/为空时（例如 Keil 重装后 obj 缓存损坏）才自动重跑一次 rebuild 兑底。
+- **增量构建（`-b`，默认）**：优先日常增量构建；若 Keil 成功但 HEX/BIN 未刷新、缺失或为空，自动一次 Rebuild 证明新鲜度，不将旧产物当本次构建证据。已由 workflow 状态机核实输入及产物指纹一致时，可直接复用有效证据而不启动 Build。单独烧录已核实固件无需重新编译。
 - **Rebuild（`-r`，即 `-Rebuild`/`-Clean`）**：HEX/BIN 必须非空且修改时间属于本次构建，否则判定失败。
 
 只有项目明确不生成 BIN 时才可使用 `-AllowMissingBin` 并记录理由。缺少汇总、空产物、警告和编译错误都返回非 0。
 `-Clean` 使用 rebuild 语义，以确保清理后立刻产生可验证产物。
 
+## 构建策略
+
+L1/L2/L3 日常增量 Build；优化、链接、SDK 或关键工程配置变化，以及正式模块完成和正式交付，执行 Rebuild。单独烧录已经核实的当前固件无需再次构建。有效证据须关联当前输入和产物；不将旧产物或未确认外部依赖当成新证据。
+
 ## 编译后 RAM 检查（R28）
 
-每次编译成功后，除 0/0 汇总与产物校验外，**必须**检查本次 RAM 占用：
-
-1. 从构建日志读取 `Program Size: Code=… RO-data=… RW-data=… ZI-data=…`，
-   RAM 占用取 `RW-data + ZI-data`（或读 map 文件中 RAM 段的最高地址）。
-2. **超过 16K（`0x4000`，即越过 `0x20004000`）** 时，目标工程必须已在
-   `APP/include/cfg_def_app.h` 中启用 `#define TS_RAM_SAVE_24K`；未启用即为阻断项。
-3. 未超过 16K 时保持默认（不开启）。
-4. 构建报告与项目 `PROGRESS.md` 中记录本次 RAM 数值——它是编译证据的一部分。
-
-**原因**：片上 RAM 共 24K，系统默认休眠只保留前 16K（`system.c` 写
-`AON_CTRL->AON_CTRL0 = 0x7A`）；只有定义 `TS_RAM_SAVE_24K` 才写 `0xFA`（24K 全保留）。
-RAM 占用越过 16K 而未开启，休眠后高地址数据丢失，唤醒后异常（变量被破坏、状态机错乱、
-HardFault）。完整规则见 `RULES/CODING_STANDARD.md` R28。
+每次构建记录实际 RAM 占用，并查 map/linker 的地址分布、保留区及目标 SDK 深睡配置。仅已核实使用旧 TS8001 16K/24K 机制的工程按实际地址边界启用 TS_RAM_SAVE_24K；其他环境不得套用。未核实的保留机制不得判通过。
 
 ## 编译配置校验（R29）
 
-所有项目（SDK 1.5 / 1.5.1 / 1.6）的优化等级固定 **-O1**，构建前/后须核对：
-
-1. `.uvprojx` 中 Target 的 `<Optim>` = `1`（-O1）；不得为 -O0 / -O2 / -O3，也不得保留按文件的优化等级覆盖。
-2. **改动优化配置后必须全量 Rebuild**，并核对新生成 `.dep` 文件中的 `-O` 标志与目标一致，
-   杜绝"XML 写 -O1、实际编 -O0"的配置漂移。
-3. 应用层 ISR 与主循环共享的标志必须 `volatile` —— 缺它在 -O1 下会导致周期任务停摆。
-
-完整规则见 `RULES/CODING_STANDARD.md` R29。
+先核实芯片、SDK 及工具链。SDK 1.x 强制 -O1，Keil Target <Optim>1</Optim>，无按文件覆盖；SDK 2.0 暂不限等级，必要时参考官方范例。所有环境核查共享变量 volatile、原子性与同步；改变优化设置后全量 Rebuild，核对实际编译参数（如 .dep）。详见权威规范。
 
 ## 静态检查
 
@@ -62,6 +47,6 @@ powershell -NoProfile -File "<skill-dir>\auto_check.ps1" `
 其他检查包括 `compile_output`、`flash_layout` 和 `stack_size`。静态正则检查只是补充，不能替代
 编译或人工审查。
 
-初次 build 通过后可以直接进入开发测试烧录和日志/行为闭环，不强制 Gate。模块正式完成、
+初次 build 通过后，已授权且目标明确时可直接测试烧录，不强制 Gate；Verify/OTA 完整性校验完成后默认停止并等待用户测试，明确要求闭环调试才继续自动迭代。模块正式完成、
 准备提交/交付或用户明确要求时，再执行 code-quality、回归 Rebuild、依赖分析和终审。
 构建成功本身不代表功能或硬件验证成功。

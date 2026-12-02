@@ -1,6 +1,6 @@
----
+﻿---
 name: ts800x-ble-ota
-description: TS800X BLE OTA 固件无线升级。用于蓝牙升级、无线烧录、OTA 协议校验；与 JLink 和 UART 下载分开，并要求签名、地址边界和完整性证据。
+description: TS800X BLE OTA 无线升级与协议验证。仅对已核实支持 OTA profile 的目标调用；必须从目标芯片/SDK/Bootloader 核实 GATT、Flash 分区、签名和完整性策略，不把工具默认地址当成通用布局。
 ---
 
 # TS800X BLE OTA
@@ -39,23 +39,23 @@ python "<skill-dir>\ble_ota.py" info <BLE-address>
 
 # 生产升级：签名必需
 python "<skill-dir>\ble_ota.py" flash <BLE-address> `
-  --bin <firmware.bin> --sign <signature.bin> --reboot
+  --bin <firmware.bin> --sign <signature.bin> --chip TS8001 --sdk-version 1.6.4 --ota-addr <verified-ota-address> --backup-addr <verified-backup-address> --boot-addr <verified-boot-address> --flash-size <verified-flash-size> --reboot
 
 # 开发环境无签名测试（必须显式授权）
 python "<skill-dir>\ble_ota.py" flash <BLE-address> `
-  --bin <firmware.bin> --allow-unsigned
+  --bin <firmware.bin> --allow-unsigned --chip TS8100 --sdk-version 2.0.0 --ota-addr <verified-ota-address> --backup-addr <verified-backup-address> --boot-addr <verified-boot-address> --flash-size <verified-flash-size>
 ```
 
-默认布局：
+历史旧工具布局常量（仅供核对历史项目，不再作为 CLI 默认值）：
 
-| 参数 | 默认值 | 校验 |
+| 参数 | 历史旧值（非默认） | 校验 |
 |------|--------|------|
 | `--ota-addr` | `0x10002000` | 4 KiB 对齐 |
 | `--backup-addr` | `0x10020000` | 4 KiB 对齐且不得与 OTA 区重叠 |
 | `--boot-addr` | `0x10000000` | 4 字节对齐 |
 | `--flash-size` | `0x40000` | 所有地址与完整固件范围必须落入其中 |
 
-固件大小还受 FINISH 协议 24 位长度字段限制。
+固件大小还受 FINISH 协议 24 位长度字段限制。CLI 的 chip、sdk-version、ota-addr、backup-addr、boot-addr 和 flash-size 均为必填；四种芯片/SDK 组合没有统一 OTA 分区默认值。不得把上表历史值直接用于 TS8100 或 SDK 2.0。
 
 ## 协议成功条件
 
@@ -64,7 +64,7 @@ python "<skill-dir>\ble_ota.py" flash <BLE-address> `
 3. START_RSP 明确成功。
 4. 每个 4 KiB 扇区的全部 segment 位都在 ACK bitmap 中置位。
 5. INTEGRITY_CHECK_RSP 明确成功。
-6. FINISH 写入完成；若要求重启，后续仍需重新发现设备或读取日志验证版本。
+6. 完成协议完整性校验及 FINISH（含已要求的重启操作）后默认停止，汇报预期现象并等待用户测试；若未重新发现设备或读取版本，不得声称新固件运行验证通过。仅按用户明确要求或正式验收任务继续验证。
 
 只有第 6 步后的真机版本/行为验证通过，才可标记 `[已验证]`。
 

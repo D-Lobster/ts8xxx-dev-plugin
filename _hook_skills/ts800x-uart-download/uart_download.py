@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """
 TS800X UART Bootloader Download Tool
 
@@ -7,9 +7,7 @@ TS800X UART Bootloader Download Tool
 
 用法:
   python uart_download.py --list
-  python uart_download.py --firmware firmware.hex --port COM3
-  python uart_download.py --firmware firmware.hex --port COM3 --reset
-  python uart_download.py --firmware firmware.hex --ports COM3,COM4 --reset --erase
+  python uart_download.py --firmware firmware.hex --chip TS8001 --port COM3 --erase
 """
 
 import argparse
@@ -17,6 +15,7 @@ import struct
 import sys
 import time
 import datetime
+import os
 
 try:
     import serial
@@ -82,50 +81,36 @@ BAUD_TABLE = {
     1000000: 0x080001,
 }
 
-# 唤醒/复位协议
-WAKEUP_SOF = 0x55
-WAKEUP_EOF = 0xAA
-WAKEUP_VER = 0x01
-WAKEUP_CMD_A0       = 0xA0   # 唤醒命令
-WAKEUP_CMD_A1       = 0xA1   # 复位命令
-WAKEUP_FLAG_NO_ACK  = 0x00
-WAKEUP_FLAG_ACK_REQ = 0x01
+DEFAULT_ERASE_BLOCKS = 64   # Legacy TS8001 default; write CLI resolves blocks from the selected chip.
 
-# Magic Key: 防止串口噪声误触发软件复位
-# 开发阶段 MCU 固件必须包含此校验，交付时删除
-# 4 字节字面值 "TS80" (0x54, 0x53, 0x38, 0x30)
-# MCU 端 (ARM LE): *(uint32_t*)payload == 0x30385354
-MAGIC_KEY_BYTES = b'TS80'
+FLASH_SECTOR_SIZE = 0x1000
+CHIP_FLASH_SIZE_DEFAULTS = {
+    "TS8001": int(os.getenv("TS800X_FLASH_SIZE", "0x40000"), 0),
+    "TS8100": int(os.getenv("TS8100_FLASH_SIZE", os.getenv("TS810X_FLASH_SIZE", "0x80000")), 0),
+}
 
-# 时序常量 (ms)
-WAKEUP_ACK_TIMEOUT_MS     = 1000
-A0_ACK_RETRY_MAX          = 1
-PRE_WAKEUP_DELAY_MS       = 8
-BREAK_WAKE_HOLD_MS        = 100
-RESET_SYNC_RETRY_DELAY_MS = 300
-RESET_SYNC_MAX_RETRY      = 5
-RESET_SYNC_DELAY_DEFAULT  = 100
 
-# 擦除默认值
-DEFAULT_ERASE_BLOCKS = 64   # TS8001: 64块 × 4096 = 256KB
+def get_chip_flash_size(chip: str) -> int:
+    """Return the configured Flash capacity for an explicitly selected chip."""
+    normalized = str(chip).strip().upper()
+    if normalized not in CHIP_FLASH_SIZE_DEFAULTS:
+        raise ValueError(f"unsupported chip '{chip}'; choose TS8001 or TS8100")
+    size = CHIP_FLASH_SIZE_DEFAULTS[normalized]
+    if size <= 0 or size % FLASH_SECTOR_SIZE:
+        raise ValueError(f"invalid Flash size for {normalized}: 0x{size:X}")
+    return size
+
+
+def get_chip_erase_blocks(flash_size: int) -> int:
+    """Return the complete-chip erase block count for the 4 KiB ROM erase unit."""
+    if flash_size <= 0 or flash_size % FLASH_SECTOR_SIZE:
+        raise ValueError("Flash size must be a positive multiple of 4096 bytes")
+    return flash_size // FLASH_SECTOR_SIZE
 
 
 # ============================================================
 # 协议工具函数
 # ============================================================
-
-def crc8_dallas(data: bytes) -> int:
-    """CRC-8-Dallas: 多项式 0x07, 初值 0x00"""
-    crc = 0x00
-    for byte in data:
-        crc ^= byte
-        for _ in range(8):
-            if crc & 0x80:
-                crc = ((crc << 1) ^ 0x07) & 0xFF
-            else:
-                crc = (crc << 1) & 0xFF
-    return crc
-
 
 def parse_hex(hex_path: str, max_span: int = 0x40000) -> tuple[bytes, int]:
     """解析 Intel HEX (.hex) 文件，提取连续二进制数据。
@@ -262,22 +247,6 @@ def build_command(flag: int, payload: bytes = b'', var: int = 0) -> bytes:
     return header
 
 
-def build_wakeup_frame(cmd: int, flags: int, msg_id: int,
-                       payload: bytes = b'') -> bytes:
-    """构建唤醒/复位帧 (A0/A1)
-
-    Frame: SOF(1) + body(7B) + payload + CRC8(1) + EOF(1)
-    body = VER(1) + MSG_ID(2 LE) + CMD(1) + FLAGS(1) + LEN(2 LE)
-    """
-    body = struct.pack('<BHBB', WAKEUP_VER, msg_id, cmd, flags)
-    body += struct.pack('<H', len(payload))
-    body += payload
-    frame = bytes([WAKEUP_SOF]) + body
-    frame += bytes([crc8_dallas(body)])  # CRC8 覆盖 body + payload
-    frame += bytes([WAKEUP_EOF])
-    return frame
-
-
 def build_download_packets(bin_data: bytes, flash_addr: int = BLDR_FLASH_BASE
                            ) -> list:
     """将固件拆分为下载命令包列表。
@@ -365,55 +334,6 @@ def parse_response(data: bytes) -> tuple:
     return None, None
 
 
-def parse_wakeup_ack(data: bytes) -> tuple:
-    """解析唤醒 ACK 帧。返回 (cmd, msg_id) 或 (None, None)"""
-    if len(data) < 10:  # 最小帧: SOF(1)+body(7)+CRC8(1)+EOF(1) = 10
-        return None, None
-
-    for i in range(len(data)):
-        if data[i] != WAKEUP_SOF:
-            continue
-
-        if len(data) - i < 10:
-            return None, None
-
-        # body: 7 字节
-        body = data[i + 1:i + 8]
-        ver = body[0]
-        msg_id = struct.unpack_from('<H', body, 1)[0]
-        cmd = body[3]
-        flags = body[4]
-        payload_len = struct.unpack_from('<H', body, 5)[0]
-
-        # 总帧长 = SOF(1) + body(7) + payload + CRC8(1) + EOF(1)
-        frame_len = 1 + 7 + payload_len + 1 + 1
-        if len(data) - i < frame_len:
-            return None, None
-
-        # 读取 payload
-        payload = data[i + 8:i + 8 + payload_len]
-
-        # 验证 CRC8 (覆盖 body + payload)
-        body_plus_payload = body + payload
-        expected_crc = crc8_dallas(body_plus_payload)
-        actual_crc = data[i + 8 + payload_len]
-
-        if actual_crc != expected_crc:
-            continue
-
-        # 验证 EOF
-        if data[i + 8 + payload_len + 1] != WAKEUP_EOF:
-            continue
-
-        return cmd, msg_id
-
-    return None, None
-
-
-# ============================================================
-# UARTBootloader 类
-# ============================================================
-
 class UARTBootloader:
     """TS800X UART Bootloader 协议实现"""
 
@@ -478,31 +398,6 @@ class UARTBootloader:
         if self.serial and self.serial.is_open:
             self.serial.reset_input_buffer()
 
-    def send_raw(self, data: bytes):
-        """发送原始字节（用于 A0/A1/预字节等）"""
-        if not self.serial or not self.serial.is_open:
-            self._log("ERROR: 串口未打开，无法发送")
-            return
-        self._vlog(f"RAW TX: {data.hex().upper()} ({len(data)} bytes)")
-        self.serial.write(data)
-        self.serial.flush()
-
-    def send_break(self, hold_ms: int = BREAK_WAKE_HOLD_MS):
-        """发送 BREAK 低电平脉冲（用于深睡唤醒）"""
-        if not self.serial or not self.serial.is_open:
-            self._log("ERROR: 串口未打开，无法发送 BREAK")
-            return
-
-        actual_ms = hold_ms if hold_ms > 0 else 5
-        self._vlog(f"BREAK 开始 (hold={actual_ms}ms)")
-        try:
-            self.serial.send_break(duration=(actual_ms / 1000.0))
-        except (TypeError, ValueError):
-            # 部分 pyserial 版本 send_break 不接受 duration 参数
-            self.serial.send_break()
-            time.sleep(actual_ms / 1000.0)
-        self._vlog(f"BREAK 结束")
-
     def send_command(self, cmd: bytes, timeout_ms: int | None = None
                      ) -> bytes | None:
         """发送命令并等待响应。
@@ -556,28 +451,6 @@ class UARTBootloader:
             time.sleep(0.005)
 
         return None
-
-    def wait_for_wakeup_ack(self, timeout_ms: int = WAKEUP_ACK_TIMEOUT_MS
-                            ) -> tuple:
-        """等待 A0 ACK 帧。返回 (cmd, msg_id) 或 (None, None)"""
-        deadline = time.monotonic() + timeout_ms / 1000.0
-        recv_buf = bytearray()
-
-        while time.monotonic() < deadline:
-            try:
-                chunk = self.serial.read(64)
-                if chunk:
-                    recv_buf.extend(chunk)
-                    cmd, msg_id = parse_wakeup_ack(bytes(recv_buf))
-                    if cmd is not None:
-                        return cmd, msg_id
-            except serial.SerialException:
-                break
-            time.sleep(0.005)
-
-        return None, None
-
-    # ---- 协议步骤 ----
 
     def step_sync(self) -> bool:
         """Step 1: SYNC — 与 bootloader 建立连接"""
@@ -812,141 +685,6 @@ class UARTBootloader:
         # 5. BOOT
         return self.step_boot(flash_addr, allow_boot_no_response)
 
-    def _do_reset_sync(self, *,
-                       reset_delay_ms: int = RESET_SYNC_DELAY_DEFAULT,
-                       break_wake: bool = False) -> bool:
-        """Phase 1: A0→A1→SYNC（带重试）。
-
-        返回 True 表示 SYNC 成功(芯片已进入 bootloader)。
-        返回 False 表示软复位无法进入 bootloader（可降级手动复位）。
-
-        关键设计：一旦 A0 拿到 ACK（芯片 APP 确认响应），说明复位路径有效。
-        后续重试不再发 A0/A1（芯片已在 bootloader），而是直接尝试 SYNC
-        直到超时，避免错误降级到手动弹窗。
-        """
-        a0_ever_acked = False  # 标记：本轮是否曾收到过 A0 ACK
-
-        for retry in range(RESET_SYNC_MAX_RETRY + 1):
-            if retry > 0:
-                self._log(f"复位重试 {retry}/{RESET_SYNC_MAX_RETRY}...")
-                time.sleep(RESET_SYNC_RETRY_DELAY_MS / 1000.0)
-
-            # ─── 如果之前 A0 已拿到 ACK，芯片应当已在 bootloader ───
-            # 跳过 A0/A1，直接重试 SYNC
-            if a0_ever_acked:
-                self._log("A0 已确认，芯片应在 bootloader，直接重试 SYNC...")
-                self._set_baud(SERIAL_DEFAULT_BAUD)
-                if self.step_sync():
-                    self._log("复位同步成功：芯片已进入 bootloader")
-                    return True
-                continue
-
-            # 0a. BREAK 唤醒 (可选，仅深睡设备需要)
-            if break_wake:
-                self._log("发送 BREAK 低电平唤醒...")
-                self.send_break(BREAK_WAKE_HOLD_MS)
-                time.sleep(0.002)
-                self._log("发送预唤醒字节...")
-                self.send_raw(b'\x00')
-                time.sleep(PRE_WAKEUP_DELAY_MS / 1000.0)
-
-            # 0b. A0 + Magic Key（带 ACK）
-            self._log("发送唤醒指令 (A0 + Magic Key)...")
-            magic_payload = MAGIC_KEY_BYTES
-            a0_frame = build_wakeup_frame(WAKEUP_CMD_A0, WAKEUP_FLAG_ACK_REQ,
-                                          1, magic_payload)
-            self.flush_input()
-            self.send_raw(a0_frame)
-
-            cmd, msg_id = self.wait_for_wakeup_ack(WAKEUP_ACK_TIMEOUT_MS)
-            a0_got_ack = (cmd == WAKEUP_CMD_A0)
-
-            if a0_got_ack:
-                self._log(f"A0 ACK 收到 (msg={msg_id})")
-                a0_ever_acked = True
-            else:
-                # 重试 A0 (最多 A0_ACK_RETRY_MAX 次)
-                for a0_retry in range(A0_ACK_RETRY_MAX):
-                    self._log(f"A0 超时，重试 ({a0_retry + 1}/{A0_ACK_RETRY_MAX})...")
-                    self.send_raw(a0_frame)
-                    cmd, msg_id = self.wait_for_wakeup_ack(WAKEUP_ACK_TIMEOUT_MS)
-                    if cmd == WAKEUP_CMD_A0:
-                        self._log(f"A0 ACK 收到 (msg={msg_id})")
-                        a0_got_ack = True
-                        a0_ever_acked = True
-                        break
-
-                if not a0_got_ack:
-                    # 首次 A0 就无反馈 → 芯片没有 soft reset 固件 → 快速降级
-                    self._log("A0 无回执，芯片不支持软复位，切换到手动复位模式")
-                    return False
-
-            # 0c. A1 + Magic Key（无 ACK，触发复位）
-            time.sleep(0.005)
-            self._log("发送复位指令 (A1 + Magic Key)...")
-            a1_frame = build_wakeup_frame(WAKEUP_CMD_A1, WAKEUP_FLAG_NO_ACK,
-                                          2, magic_payload)
-            self.send_raw(a1_frame)
-
-            # 0d. 等待 MCU 复位完成
-            self._log(f"等待 {reset_delay_ms}ms (MCU 复位)...")
-            time.sleep(reset_delay_ms / 1000.0)
-
-            self._set_baud(SERIAL_DEFAULT_BAUD)  # 回到默认波特率
-
-            if self.step_sync():
-                self._log("复位同步成功：芯片已进入 bootloader")
-                return True
-
-            self._log(f"SYNC 超时 (重试 {retry}/{RESET_SYNC_MAX_RETRY})")
-
-        self._log("复位下载失败：A0/A1/SYNC 已达最大重试次数")
-        return False
-
-    def reset_download(self, bin_data: bytes, *,
-                       flash_addr: int = BLDR_FLASH_BASE,
-                       target_baud: int | None = None,
-                       do_erase: bool = False,
-                       erase_blocks: int = DEFAULT_ERASE_BLOCKS,
-                       reset_delay_ms: int = RESET_SYNC_DELAY_DEFAULT,
-                       break_wake: bool = False,
-                       allow_boot_no_response: bool = False,
-                       ) -> tuple:
-        """复位下载流程：A0→A1→[延时]→SYNC→[BAUD]→[ERASE]→DOWNLOAD→BOOT
-
-        返回 (success, fail_phase) 元组:
-          (True, '')  → 全部成功
-          (False, 'sync')  → SYNC 失败（可降级手动复位）
-          (False, 'step')  → 后继步骤失败（不应降级）
-        """
-        # Phase 1: A0/A1/SYNC（带重试）
-        if not self._do_reset_sync(reset_delay_ms=reset_delay_ms,
-                                    break_wake=break_wake):
-            return False, 'sync'
-
-        # Phase 2: BAUD→ERASE→DOWNLOAD→BOOT（无重试）
-        packets = build_download_packets(bin_data, flash_addr)
-
-        if target_baud and target_baud != SERIAL_DEFAULT_BAUD:
-            if not self.step_change_baud(target_baud):
-                return False, 'step'
-
-        if do_erase:
-            if not self.step_erase(erase_blocks):
-                return False, 'step'
-
-        ok, _ = self.step_download(packets)
-        if not ok:
-            return False, 'step'
-
-        if not self.step_boot(flash_addr, allow_boot_no_response):
-            return False, 'step'
-        return True, ''
-
-
-# ============================================================
-# CLI 工具函数
-# ============================================================
 
 def show_reset_popup(port_name: str, timeout_s: int = 30, sync_ok: list = None) -> None:
     """非阻塞弹窗提示用户按 RESET 按键。
@@ -1134,11 +872,9 @@ def main():
         epilog='''
 示例:
   python uart_download.py --list
-  python uart_download.py --firmware firmware.hex --port COM3
-  python uart_download.py --firmware firmware.hex --port COM3 --reset
+  python uart_download.py --firmware firmware.hex --chip TS8001 --port COM3 --erase
   python uart_download.py --port COM3 --wait-reset --sync-only -V
   python uart_download.py --port COM3 --wait-reset --sync-only --no-popup -V
-  python uart_download.py --firmware firmware.hex --ports COM3,COM4 --reset --erase -V
         ''',
     )
 
@@ -1156,32 +892,25 @@ def main():
     parser.add_argument('--baud', type=int, default=SERIAL_DEFAULT_BAUD,
                         choices=list(BAUD_TABLE.keys()),
                         help=f'下载波特率 (默认: {SERIAL_DEFAULT_BAUD})')
-    parser.add_argument('--reset', action='store_true',
-                        help='复位下载模式 (A0 唤醒 + A1 复位 + Magic Key 鉴权)')
     parser.add_argument('--wait-reset', action='store_true',
                         help='等待用户按 RESET 键进入 bootloader (30 秒超时)')
     parser.add_argument('--sync-only', action='store_true',
                         help='仅配合 --wait-reset 探测 ROM bootloader，不擦除或下载')
     parser.add_argument('--no-popup', action='store_true',
                         help='等待 RESET 时只输出控制台提示，不显示 tkinter 弹窗')
-    parser.add_argument('--break-wake', action='store_true',
-                        help='复位前发送 BREAK 低电平脉冲 (深睡设备唤醒)')
-    parser.add_argument('--reset-delay', type=int,
-                        default=RESET_SYNC_DELAY_DEFAULT,
-                        metavar='MS',
-                        help=f'A1→SYNC 延时 ms (默认: {RESET_SYNC_DELAY_DEFAULT}, 范围: 10-5000)')
     parser.add_argument('--erase', action='store_true',
-                        help='下载前擦除芯片')
+                        help='下载前整片擦除；实际固件写入必需')
+    parser.add_argument('--chip', choices=('TS8001', 'TS8100'), default=None,
+                        help='目标芯片型号；实际写入时必填，SYNC-only 可省略')
     parser.add_argument('--erase-blocks', type=int,
-                        default=DEFAULT_ERASE_BLOCKS,
-                        metavar='N',
-                        help=f'擦除块数 (默认: {DEFAULT_ERASE_BLOCKS}, 每块 4KB)')
+                        default=None, metavar='N',
+                        help='擦除块数；使用 --erase 时必须覆盖整片 Flash（每块 4KB）')
     parser.add_argument('--address', type=lambda value: int(value, 0),
                         default=BLDR_FLASH_BASE, metavar='ADDR',
                         help='BIN 烧录地址（默认: 0x10000000；HEX 使用文件内地址）')
     parser.add_argument('--flash-size', type=lambda value: int(value, 0),
-                        default=0x40000, metavar='BYTES',
-                        help='Flash 容量，用于地址范围校验（默认: 0x40000）')
+                        default=None, metavar='BYTES',
+                        help='Flash 容量；默认按 --chip 选择 TS8001/TS8100 配置，可显式覆盖')
     parser.add_argument('--allow-boot-no-response', action='store_true',
                         help='兼容旧 Bootloader：BOOT 无响应时仍继续，但结果未确认')
 
@@ -1217,8 +946,6 @@ def main():
     if args.port and args.ports:
         parser.error("--port 和 --ports 不能同时使用")
 
-    if args.wait_reset and args.reset:
-        parser.error("--wait-reset 和 --reset 不能同时使用")
     if args.sync_only and not args.wait_reset:
         parser.error("--sync-only 必须与 --wait-reset 一起使用")
     if args.no_popup and not args.wait_reset:
@@ -1228,14 +955,27 @@ def main():
     if not args.sync_only and not args.bin:
         parser.error("需要 --firmware 参数指定固件文件，或使用 --sync-only/--list")
 
-    if args.reset_delay < 10 or args.reset_delay > 5000:
-        parser.error("--reset-delay 范围: 10-5000 ms")
+    if args.sync_only:
+        args.flash_size = args.flash_size or 0
+        args.erase_blocks = args.erase_blocks or 0
+    else:
+        if not args.chip:
+            parser.error("固件写入必须显式指定 --chip TS8001 或 --chip TS8100")
+        if not args.erase:
+            parser.error("UART 固件写入必须使用 --erase 执行整片擦除")
+        try:
+            args.flash_size = args.flash_size or get_chip_flash_size(args.chip)
+            full_chip_blocks = get_chip_erase_blocks(args.flash_size)
+        except ValueError as exc:
+            parser.error(str(exc))
+        args.erase_blocks = args.erase_blocks if args.erase_blocks is not None else full_chip_blocks
+        if args.erase_blocks <= 0 or args.erase_blocks * FLASH_SECTOR_SIZE > args.flash_size:
+            parser.error("--erase-blocks 必须在 Flash 容量范围内")
+        if args.erase and args.erase_blocks != full_chip_blocks:
+            parser.error("--erase 必须覆盖整片 Flash；--erase-blocks 必须等于完整芯片块数")
+
     if args.retries < 0 or args.retries > 10:
         parser.error("--retries 范围: 0-10")
-    if args.flash_size <= 0:
-        parser.error("--flash-size 必须大于 0")
-    if args.erase_blocks <= 0 or args.erase_blocks * 4096 > args.flash_size:
-        parser.error("--erase-blocks 必须在 Flash 容量范围内")
 
     bin_data = b''
     flash_addr = args.address
@@ -1303,7 +1043,7 @@ def main():
             print(f"[{port}] ====== {result_text} ======")
             continue
 
-        # 正常路径 (--reset 或普通下载)
+        # Target must already be in ROM bootloader; use --wait-reset otherwise.
         bl = UARTBootloader(port, baud=args.baud,
                            timeout_ms=args.timeout,
                            verbose=args.verbose)
@@ -1313,40 +1053,14 @@ def main():
             continue
 
         try:
-            if args.reset:
-                # TS800X 限制：软件复位无法进入 ROM bootloader
-                # 详见 SKILL.md ⚠️ 重要说明
-                # 流程：A0→A1 软复位芯片 → 弹窗让用户按 RESET 进 bootloader
-                print(f"\n  发送软复位 (A0→A1)，请稍候...")
-                ok, fail_phase = bl.reset_download(
-                    bin_data,
-                    flash_addr=flash_addr,
-                    target_baud=args.baud,
-                    do_erase=args.erase,
-                    erase_blocks=args.erase_blocks,
-                    reset_delay_ms=args.reset_delay,
-                    break_wake=args.break_wake,
-                    allow_boot_no_response=args.allow_boot_no_response,
-                )
-                if ok:
-                    print(f"[OK] 软复位 + 下载完成")
-                elif fail_phase == 'sync':
-                    # 仅 SYNC 阶段可安全转入人工 RESET；写入阶段失败不得重烧。
-                    print(f"\n  ⚠️  TS800X 软件复位后无法自动进入 bootloader")
-                    print(f"  ⚠️  请在开发板上按一下 RESET 按键")
-                    bl.disconnect()
-                    ok = _do_wait_reset_download(bl, bin_data, flash_addr, port, args)
-                else:
-                    print("  下载阶段失败，停止；不会自动重复发送固件包")
-            else:
-                ok = bl.download(
-                    bin_data,
-                    flash_addr=flash_addr,
-                    target_baud=args.baud,
-                    do_erase=args.erase,
-                    erase_blocks=args.erase_blocks,
-                    allow_boot_no_response=args.allow_boot_no_response,
-                )
+            ok = bl.download(
+                bin_data,
+                flash_addr=flash_addr,
+                target_baud=args.baud,
+                do_erase=args.erase,
+                erase_blocks=args.erase_blocks,
+                allow_boot_no_response=args.allow_boot_no_response,
+            )
         finally:
             bl.disconnect()
 

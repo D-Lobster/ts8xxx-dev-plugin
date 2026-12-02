@@ -169,7 +169,7 @@ function Write-BuildResult {
     Write-Host "[INFO] HEX fresh: $($Result.HexFresh) (exists: $($Result.HexPresent)) - $script:hexFile"
     Write-Host "[INFO] BIN fresh: $($Result.BinFresh) (exists: $($Result.BinPresent)) - $script:binFile"
     if ($Result.Passed -and $Result.StaleReuse) {
-        Write-Host "[INFO] Incremental build had nothing to re-link; reused existing artifacts. Use -Rebuild to force regeneration."
+        Write-Host "[INFO] Incremental build did not refresh all artifacts; freshness is not proven."
     }
     if ($Result.Output) {
         Write-Host "--- Last 30 lines ---"
@@ -217,9 +217,10 @@ Write-BuildResult -Result $result -Label "Build Result"
 # artifacts. Only fall back to a rebuild when compilation succeeded but the
 # artifacts are missing/empty (e.g. corrupted obj cache after a toolchain
 # reinstall), which incremental cannot fix on its own.
-if ($flag -eq "-b" -and -not $result.Passed -and $result.CompileOk) {
-    Write-Host "[WARN] Incremental build succeeded but artifacts are missing or empty; retrying rebuild."
-    $result = Invoke-MdkBuild -Flag "-r" -RequireFresh
+if ($flag -eq "-b" -and $result.CompileOk -and (-not $result.Passed -or $result.StaleReuse)) {
+    Write-Host "[WARN] Incremental artifacts are missing, empty, or not newly generated; rebuilding to prove freshness."
+    $flag = '-r'
+    $result = Invoke-MdkBuild -Flag $flag -RequireFresh
     Write-BuildResult -Result $result -Label "Build Result (rebuild)"
 }
 
@@ -235,7 +236,7 @@ if (-not $result.Passed) {
     exit 1
 }
 if ($result.StaleReuse) {
-    Write-Host "[PASS] Build evidence accepted: 0 Error, 0 Warning (reused existing artifacts; no source change detected)."
+    Write-Host "[PASS] Build evidence accepted: 0 Error, 0 Warning."
 } else {
     Write-Host "[PASS] Build evidence accepted: 0 Error, 0 Warning, fresh artifacts verified."
 }

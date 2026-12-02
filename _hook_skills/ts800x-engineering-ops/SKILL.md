@@ -1,6 +1,6 @@
 ---
 name: ts800x-engineering-ops
-description: TS800X 工程配置与交付工程化。处理 .uvprojx、include path、linker、可复现构建、CI 检查和带 checksum 的交付包；不负责业务代码清理。
+description: TS800X 工程配置、可复现构建与正式交付工程化。按实际工程核对工程文件、include/linker、工具链、版本、产物和 checksum；不负责业务代码实现。
 ---
 
 # TS800X Engineering Ops

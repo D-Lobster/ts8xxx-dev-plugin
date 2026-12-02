@@ -223,3 +223,123 @@ function Set-Ts800xStepStatus {
     $Entry.$Step.timestamp = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ss")
     $Entry.$Step.evidence = $Evidence
 }
+
+# Evidence binding. A whole-project fingerprint is deliberately conservative.
+# Generated outputs and ordinary documentation do not invalidate source evidence.
+function Get-Ts800xEvidenceSnapshot {
+    param([string]$ProjectRoot, [string]$Uvprojx, [string]$Chip = "",
+        [string]$SdkVersion = "", [string]$ToolchainIdentity = "",
+        [string[]]$ExternalInput = @())
+    $rootPath = [IO.Path]::GetFullPath($ProjectRoot).TrimEnd('\','/')
+    $project = (Resolve-Path -LiteralPath $Uvprojx).Path
+    $xml = [xml](Get-Content -LiteralPath $project -Raw -Encoding UTF8)
+    $projectDir = Split-Path -Parent $project
+    $outputNode = $xml.SelectSingleNode('//OutputDirectory')
+    $outputPath = if ($outputNode -and $outputNode.InnerText) {
+        if ([IO.Path]::IsPathRooted($outputNode.InnerText)) { [IO.Path]::GetFullPath($outputNode.InnerText) } else { [IO.Path]::GetFullPath((Join-Path $projectDir $outputNode.InnerText)) }
+    } else { [IO.Path]::GetFullPath((Join-Path $projectDir 'obj')) }
+    $rows = New-Object 'System.Collections.Generic.List[string]'
+    $excluded = @('.git','reports','logs','context','__pycache__','.pytest_cache','.claude-plugin','node_modules')
+    $ignoredExt = @('.md','.rst','.pdf','.docx','.png','.jpg','.jpeg','.gif','.log',
+        '.axf','.map','.dep','.o','.obj','.d','.crf','.htm','.html','.lst',
+        '.uvoptx','.uvguix','.pyc','.pdb')
+    $stack = New-Object 'System.Collections.Generic.Stack[string]'
+    $stack.Push($rootPath)
+    $complete = $true
+    while ($stack.Count -gt 0) {
+        $folder = $stack.Pop()
+        foreach ($item in Get-ChildItem -LiteralPath $folder -Force -ErrorAction Stop) {
+            if ($item.PSIsContainer) {
+                if ($excluded -contains $item.Name -or $item.FullName -eq $outputPath) { continue }
+                if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                    $complete = $false
+                    continue
+                }
+                $stack.Push($item.FullName)
+            } else {
+                if ($ignoredExt -contains $item.Extension -or $item.Name -in @('.git','.gitignore')) { continue }
+                if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { $complete = $false }
+                # BIN and HEX may be inputs, except the actual build output directory.
+                $rel = $item.FullName.Substring($rootPath.Length).TrimStart('\','/')
+                $rows.Add("$rel|$((Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash)")
+            }
+        }
+    }
+    $targets = @($xml.SelectNodes('//Targets/Target'))
+    $target = ""
+    if ($targets.Count -eq 1) {
+        $targetNode = $targets[0].SelectSingleNode('TargetName')
+        if ($targetNode) { $target = $targetNode.InnerText }
+    } else { $complete = $false }
+    $projectDir = Split-Path -Parent $project
+    $prefix = $rootPath + [IO.Path]::DirectorySeparatorChar
+    $external = @($ExternalInput | Where-Object { $_ } | ForEach-Object {
+        (Resolve-Path -LiteralPath $_).Path
+    })
+    foreach ($node in $xml.SelectNodes('//FilePath|//IncludePath|//ScatterFile')) {
+        foreach ($part in ($node.InnerText -split ';')) {
+            $part = $part.Trim()
+            if (!$part) { continue }
+            if ($part -match '[%$]') { $complete = $false; continue }
+            try {
+                $p = if ([IO.Path]::IsPathRooted($part)) {
+                    [IO.Path]::GetFullPath($part)
+                } else { [IO.Path]::GetFullPath((Join-Path $projectDir $part)) }
+                $relative = if ($p.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)) { $p.Substring($prefix.Length) } else { '' }
+                $insideIgnored = @($relative -split '[\\/]' | Where-Object { $excluded -contains $_ }).Count -gt 0
+                if (!$relative -or $insideIgnored -or $p -eq $outputPath -or $p.StartsWith($outputPath.TrimEnd('\','/')+'\',[StringComparison]::OrdinalIgnoreCase)) {
+                    if ($p -eq $rootPath) { continue }
+
+                    $covered = @($external | Where-Object {
+                        $p -eq $_ -or $p.StartsWith($_.TrimEnd('\','/') + '\',[StringComparison]::OrdinalIgnoreCase)
+                    }).Count -gt 0
+                    if (!$covered) { $complete = $false }
+                }
+            } catch { $complete = $false }
+        }
+    }
+    foreach ($path in $external) {
+        $entry = Get-Item -LiteralPath $path
+        if ($entry.PSIsContainer) {
+            foreach ($f in Get-ChildItem -LiteralPath $path -Recurse -File -Force -ErrorAction Stop) {
+                $rows.Add("external:$($f.FullName)|$((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash)")
+            }
+        } else { $rows.Add("external:$path|$((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash)") }
+    }
+    $rows.Add("project:$project|$((Get-FileHash -LiteralPath $project -Algorithm SHA256).Hash)")
+    $rows.Add("chip:$Chip|sdk:$SdkVersion|target:$target|toolchain:$ToolchainIdentity")
+    if ($Chip -notin @('TS8001','TS8100') -or $SdkVersion -notmatch '^(1\.\d+(\.\d+)?|2\.0\.\d+)$' -or !$ToolchainIdentity -or !$target) {
+        $complete = $false
+    }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [Text.Encoding]::UTF8.GetBytes((($rows | Sort-Object) -join [Environment]::NewLine))
+        $fingerprint = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','')
+    } finally { $sha.Dispose() }
+    return [pscustomobject]@{ fingerprint = $fingerprint; complete = $complete;
+        chip = $Chip; sdk_version = $SdkVersion; target = $target; toolchain = $ToolchainIdentity }
+}
+
+function Set-Ts800xEvidenceBinding {
+    param($Step, $Snapshot, [string]$ArtifactHash = "", [string]$ReportHash = "",
+        [string]$DeviceId = "", [string]$Conditions = "", [string]$ScopeHash = "", [string]$BuildHash = "")
+    foreach ($pair in @{
+        fingerprint = $Snapshot.fingerprint; binding_complete = [bool]$Snapshot.complete
+        firmware_sha256 = $ArtifactHash; report_sha256 = $ReportHash
+        device_id = $DeviceId; conditions = $Conditions; scope_hash = $ScopeHash; build_artifacts_sha256 = $BuildHash
+    }.GetEnumerator()) {
+        if ($Step -is [System.Collections.IDictionary]) { $Step[$pair.Key] = $pair.Value }
+        else { $Step | Add-Member -NotePropertyName $pair.Key -NotePropertyValue $pair.Value -Force }
+    }
+}
+
+function Test-Ts800xEvidenceBinding {
+    param($Step, $Snapshot, [string]$ArtifactHash = "", [string]$ReportHash = "", [string]$ScopeHash = "", [string]$BuildHash = "")
+    if (!$Step -or !$Snapshot.complete -or !$Step.binding_complete -or
+        $Step.fingerprint -ne $Snapshot.fingerprint) { return $false }
+    if ($ArtifactHash -and $Step.firmware_sha256 -ne $ArtifactHash) { return $false }
+    if ($ReportHash -and $Step.report_sha256 -ne $ReportHash) { return $false }
+    if ($ScopeHash -and $Step.scope_hash -ne $ScopeHash) { return $false }
+    if ($BuildHash -and $Step.build_artifacts_sha256 -ne $BuildHash) { return $false }
+    return $true
+}

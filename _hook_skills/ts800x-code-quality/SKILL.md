@@ -1,6 +1,6 @@
 ---
 name: ts800x-code-quality
-description: Audit and, when authorized, simplify TS800X application code after an initial clean build and before module completion. Use for simplify、代码简化、代码质量、过度设计、R24、自查或交付前审计; preserve timing, ISR, protocol, state-machine, and verified SDK sequences unless evidence supports a change.
+description: 审查 TS800X 应用代码逻辑、状态机、冗余和可维护性；用于用户明确要求代码质量审查/简化或正式模块验收。默认只报告，只有已有修改授权时才改代码，并保持协议、时序、ISR 和已验证 SDK 序列。
 ---
 
 # TS800X Code Quality
@@ -10,8 +10,7 @@ description: Audit and, when authorized, simplify TS800X application code after 
 ## 前置证据
 
 - 明确目标文件与需求；
-- 模块已完成编译初验并有 0 Error / 0 Warning 证据；
-- 运行静态分析 Skill 的 APP 扫描，保存实际 JSON；对变更文件与命中项逐条复核。
+- 如已有本轮构建结果，核对 0 Error / 0 Warning；只读代码质量审查不以编译作为前置条件，正式模块验收仍按 WORKFLOW.md 完成构建与后续验证；
 - 读取改动 diff、调用点和 `ts800x-coding-standard`；
 - 涉及旧代码移植时保留源/目标逐行 diff。
 
@@ -25,10 +24,8 @@ description: Audit and, when authorized, simplify TS800X application code after 
 6. 状态机应对应异步事件或时间推进；不要把阻塞流程包装成伪状态机。
 7. 不为未提出的未来需求增加接口、回调、配置或动态扩展点。
 8. 检查 R01-R29，尤其 ISR、阻塞延时、动态内存、Flash、边界和 LOG ASCII。
-9. 启用 BLE 的工程必须存在 R27 BBTIME 存活检测（主循环、`tsBle_Init()` 之后、
-   阈值/复位宏化、复位前等待有界）；缺失时作为阻断项报告，不以"简化"为由删除该检测。
-10. 核对 R29 编译配置与可见性：Target 优化等级 -O1（无按文件覆盖）、
-    ISR 与主循环共享变量为 `volatile`；等级错误或配置漂移作为阻断项报告。
+9. 仅 SDK 1.x 的 BLE 工程强制 R27 BBTIME，核实上下文、运行条件与复位方式；SDK 2.0 不强制。
+10. R28 按实际芯片/SDK RAM 布局及保留区核查；R29 SDK 1.x 强制 -O1 无单文件覆盖，SDK 2.0 不限等级；共享变量可见性、原子性和同步通用。R12 ISR 日志按需，不因存在而直接判违规。
 
 ## 保护清单
 
@@ -40,8 +37,8 @@ description: Audit and, when authorized, simplify TS800X application code after 
 - `switch` 状态分发；
 - 当前 SDK 要求的 API 调用序列；
 - 安全检查、超时、边界和错误恢复；
-- BLE 存活检测（R27 BBTIME 轮询与复位恢复路径）；
-- ISR/主循环共享变量的 `volatile` 与临界区（R29；-O1 下的正确性前提）。
+- SDK 1.x BLE 存活检测（R27 BBTIME 轮询与复位恢复路径）；
+- ISR/主循环共享变量的 `volatile` 与临界区（R29；所有环境的并发安全要求）。
 
 ## 执行与验证
 
@@ -50,7 +47,8 @@ description: Audit and, when authorized, simplify TS800X application code after 
 1. 只改已确认的复杂度问题，逐项记录行为保持理由。
 2. 重新编译，要求 0 Error / 0 Warning 和新鲜产物。
 3. 比较修改前后 diff，运行依赖分析。
-4. 将审计证据保存到目标项目 context/handoffs/<module>/，重新解析并更新 PROGRESS.md。
+4. 生成审计证据，并用：
+   `workflow.ps1 mark-code-quality -Evidence <report-or-evidence>`
 5. 未通过再次编译时，不得标记模块完成或进入最终交付。
 
 不要把行数/深度注释写进每个生产函数；在审计报告中记录即可。

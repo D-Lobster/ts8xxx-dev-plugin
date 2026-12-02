@@ -1,220 +1,219 @@
 {
-  "schema_version": 1,
-  "workflow_version": "2.2.3",
-  "canonical_root": ".",
-  "policies": {
-    "workflow": "WORKFLOW.md",
-    "coding_standard": "RULES/CODING_STANDARD.md",
-    "review_checklist": "RULES/REVIEW_CHECKLIST.md"
-  },
-  "hosts": {
-    "deepseek": {
-      "instructions": "AGENTS.md",
-      "preset_id": "ts8xxx-dev",
-      "preset_patch": "cordis.patch.yml",
-      "preset_profile": "desktop",
-      "skills_root": "_hook_skills"
-    },
-    "gpt": {
-      "instructions": "GPT_REMOTE.md",
-      "skills_root": "_hook_skills",
-      "transport": "Remote Desktop Commander"
-    }
-  },
-  "skills": [
-    {
-      "name": "ts800x-architect",
-      "source": "_hook_skills/ts800x-architect",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-ble-ota",
-      "source": "_hook_skills/ts800x-ble-ota",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-ble-test",
-      "source": "_hook_skills/ts800x-ble-test",
-      "mode": "auto"
-    },
-    {
-      "name": "ppk2-power-measure",
-      "source": "_hook_skills/ppk2-power-measure",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-build",
-      "source": "_hook_skills/ts800x-build",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-code-quality",
-      "source": "_hook_skills/ts800x-code-quality",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-code-reader",
-      "source": "_hook_skills/ts800x-code-reader",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-coding-standard",
-      "source": "_hook_skills/ts800x-coding-standard",
-      "mode": "always"
-    },
-    {
-      "name": "ts800x-dependency-analyzer",
-      "source": "_hook_skills/ts800x-dependency-analyzer",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-engineering-ops",
-      "source": "_hook_skills/ts800x-engineering-ops",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-faq",
-      "source": "_hook_skills/ts800x-faq",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-final-reviewer",
-      "source": "_hook_skills/ts800x-final-reviewer",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-flash",
-      "source": "_hook_skills/ts800x-flash",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-log-system",
-      "source": "_hook_skills/ts800x-log-system",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-maintenance",
-      "source": "_hook_skills/ts800x-maintenance",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-memory-handoff",
-      "source": "_hook_skills/ts800x-memory-handoff",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-module-dev",
-      "source": "_hook_skills/ts800x-module-dev",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-static-analysis",
-      "source": "_hook_skills/ts800x-static-analysis",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-requirements-analyst",
-      "source": "_hook_skills/ts800x-requirements-analyst",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-rigorous-test",
-      "source": "_hook_skills/ts800x-rigorous-test",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-sdk-bug-reference",
-      "source": "_hook_skills/ts800x-sdk-bug-reference",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-uart-download",
-      "source": "_hook_skills/ts800x-uart-download",
-      "mode": "auto"
-    },
-    {
-      "name": "ts800x-workflow",
-      "source": "_hook_skills/ts800x-workflow",
-      "mode": "always"
-    },
-    {
-      "name": "weizheng",
-      "source": "_hook_skills/weizheng",
-      "mode": "manual"
-    }
-  ],
-  "hooks": {
-    "session-start": [
-      "ts800x-coding-standard",
-      "ts800x-workflow"
-    ],
-    "architect": [
-      "ts800x-architect"
-    ],
-    "ble-ota": [
-      "ts800x-ble-ota"
-    ],
-    "ble-test": [
-      "ts800x-ble-test"
-    ],
-    "build": [
-      "ts800x-build"
-    ],
-    "code-quality": [
-      "ts800x-code-quality"
-    ],
-    "code-reader": [
-      "ts800x-code-reader"
-    ],
-    "coding-standard": [
-      "ts800x-coding-standard"
-    ],
-    "dependency-analyzer": [
-      "ts800x-dependency-analyzer"
-    ],
-    "engineering-ops": [
-      "ts800x-engineering-ops"
-    ],
-    "faq": [
-      "ts800x-faq"
-    ],
-    "final-reviewer": [
-      "ts800x-final-reviewer"
-    ],
-    "flash": [
-      "ts800x-flash"
-    ],
-    "log-system": [
-      "ts800x-log-system"
-    ],
-    "maintenance": [
-      "ts800x-maintenance"
-    ],
-    "memory-handoff": [
-      "ts800x-memory-handoff"
-    ],
-    "module-dev": [
-      "ts800x-module-dev"
-    ],
-    "requirements-analyst": [
-      "ts800x-requirements-analyst"
-    ],
-    "rigorous-test": [
-      "ts800x-rigorous-test"
-    ],
-    "sdk-bug-reference": [
-      "ts800x-sdk-bug-reference"
-    ],
-    "uart-download": [
-      "ts800x-uart-download"
-    ],
-    "static-analysis": [
-      "ts800x-static-analysis"
-    ]
-  },
-  "execution_levels": {
-    "L1": "daily development; build and optional verified flash; targeted risk checks",
-    "L2": "module completion; app audit, quality, rebuild, dependency and regression evidence",
-    "L3": "formal delivery; full app audit, R01-R29 evidence, independent final review"
-  }
+    "schema_version":  1,
+    "workflow_version":  "2.2.4",
+    "canonical_root":  ".",
+    "policies":  {
+                     "workflow":  "WORKFLOW.md",
+                     "coding_standard":  "RULES/CODING_STANDARD.md",
+                     "review_checklist":  "RULES/REVIEW_CHECKLIST.md"
+                 },
+    "hosts":  {
+                  "deepseek":  {
+                                   "instructions":  "AGENTS.md",
+                                   "preset_id":  "ts8xxx-dev",
+                                   "preset_patch":  "cordis.patch.yml",
+                                   "preset_profile":  "desktop",
+                                   "skills_root":  "_hook_skills"
+                               },
+                  "gpt":  {
+                              "instructions":  "GPT_REMOTE.md",
+                              "skills_root":  "_hook_skills",
+                              "transport":  "Remote Desktop Commander"
+                          }
+              },
+    "skills":  [
+                   {
+                       "name":  "ts800x-architect",
+                       "source":  "_hook_skills/ts800x-architect",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-ble-ota",
+                       "source":  "_hook_skills/ts800x-ble-ota",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-ble-test",
+                       "source":  "_hook_skills/ts800x-ble-test",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ppk2-power-measure",
+                       "source":  "_hook_skills/ppk2-power-measure",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-build",
+                       "source":  "_hook_skills/ts800x-build",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-code-quality",
+                       "source":  "_hook_skills/ts800x-code-quality",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-code-reader",
+                       "source":  "_hook_skills/ts800x-code-reader",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-coding-standard",
+                       "source":  "_hook_skills/ts800x-coding-standard",
+                       "mode":  "always"
+                   },
+                   {
+                       "name":  "ts800x-dependency-analyzer",
+                       "source":  "_hook_skills/ts800x-dependency-analyzer",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-engineering-ops",
+                       "source":  "_hook_skills/ts800x-engineering-ops",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-faq",
+                       "source":  "_hook_skills/ts800x-faq",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-final-reviewer",
+                       "source":  "_hook_skills/ts800x-final-reviewer",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-flash",
+                       "source":  "_hook_skills/ts800x-flash",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-log-system",
+                       "source":  "_hook_skills/ts800x-log-system",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-maintenance",
+                       "source":  "_hook_skills/ts800x-maintenance",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-memory-handoff",
+                       "source":  "_hook_skills/ts800x-memory-handoff",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-module-dev",
+                       "source":  "_hook_skills/ts800x-module-dev",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-static-analysis",
+                       "source":  "_hook_skills/ts800x-static-analysis",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-requirements-analyst",
+                       "source":  "_hook_skills/ts800x-requirements-analyst",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-rigorous-test",
+                       "source":  "_hook_skills/ts800x-rigorous-test",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-sdk-bug-reference",
+                       "source":  "_hook_skills/ts800x-sdk-bug-reference",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-uart-download",
+                       "source":  "_hook_skills/ts800x-uart-download",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts800x-workflow",
+                       "source":  "_hook_skills/ts800x-workflow",
+                       "mode":  "always"
+                   },
+                   {
+                       "name":  "weizheng",
+                       "source":  "_hook_skills/weizheng",
+                       "mode":  "manual"
+                   }
+               ],
+    "hooks":  {
+                  "session-start":  [
+                                        "ts800x-coding-standard",
+                                        "ts800x-workflow"
+                                    ],
+                  "architect":  [
+                                    "ts800x-architect"
+                                ],
+                  "ble-ota":  [
+                                  "ts800x-ble-ota"
+                              ],
+                  "ble-test":  [
+                                   "ts800x-ble-test"
+                               ],
+                  "build":  [
+                                "ts800x-build"
+                            ],
+                  "code-quality":  [
+                                       "ts800x-code-quality"
+                                   ],
+                  "code-reader":  [
+                                      "ts800x-code-reader"
+                                  ],
+                  "coding-standard":  [
+                                          "ts800x-coding-standard"
+                                      ],
+                  "dependency-analyzer":  [
+                                              "ts800x-dependency-analyzer"
+                                          ],
+                  "engineering-ops":  [
+                                          "ts800x-engineering-ops"
+                                      ],
+                  "faq":  [
+                              "ts800x-faq"
+                          ],
+                  "final-reviewer":  [
+                                         "ts800x-final-reviewer"
+                                     ],
+                  "flash":  [
+                                "ts800x-flash"
+                            ],
+                  "log-system":  [
+                                     "ts800x-log-system"
+                                 ],
+                  "maintenance":  [
+                                      "ts800x-maintenance"
+                                  ],
+                  "memory-handoff":  [
+                                         "ts800x-memory-handoff"
+                                     ],
+                  "module-dev":  [
+                                     "ts800x-module-dev"
+                                 ],
+                  "requirements-analyst":  [
+                                               "ts800x-requirements-analyst"
+                                           ],
+                  "rigorous-test":  [
+                                        "ts800x-rigorous-test"
+                                    ],
+                  "sdk-bug-reference":  [
+                                            "ts800x-sdk-bug-reference"
+                                        ],
+                  "uart-download":  [
+                                        "ts800x-uart-download"
+                                    ],
+                  "static-analysis":  [
+                                          "ts800x-static-analysis"
+                                      ],
+                  "ppk2-power-measure":  [
+                                             "ppk2-power-measure"
+                                         ]
+              },
+    "execution_levels":  null
 }

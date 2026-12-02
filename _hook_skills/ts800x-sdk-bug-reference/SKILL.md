@@ -1,4 +1,4 @@
----
+﻿---
 name: ts800x-sdk-bug-reference
 description: Check legacy candidate TS800X SDK defects against the target SDK version and reproducible evidence. Use for SDK 已知问题、BLE/低功耗/2.4G/UART/RF 异常、例程缺陷、广播消失、断连或 timing 问题; never treat the legacy list as confirmed without current-version proof.
 ---
@@ -18,7 +18,7 @@ description: Check legacy candidate TS800X SDK defects against the target SDK ve
    - `FIXED_OR_INAPPLICABLE`：版本已修复或条件不适用；
    - `APPLICATION_CAUSE`：根因在应用/配置/硬件；
    - `LEGACY_UNVERIFIED`：仍缺证据。
-6. 工作区的 `ts800x_sdk/` 保持只读；需要供应商补丁或 SDK 改动时先停下并报告。
+6. 实际目标 SDK 根目录保持只读；路径由目标工程/SDK 说明核实，不固定要求 ts800x_sdk/。需要供应商补丁或 SDK 改动时先停下并报告。
 
 ## 历史候选项
 

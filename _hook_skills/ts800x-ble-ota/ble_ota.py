@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """
 TS800X BLE OTA Firmware Upgrade Tool
 
@@ -45,7 +45,7 @@ OTA_CTRL_CHR_UUID = "00005400-0000-1000-8000-00805F9B34FB"
 OTA_DATA_CHR_UUID = "00005401-0000-1000-8000-00805F9B34FB"
 CCCD_UUID = "00002902-0000-1000-8000-00805F9B34FB"
 
-# Flash Layout (TS800X)
+# Legacy layout constants retained for reference only. CLI and flash() require explicit target layout.
 FLASH_BASE = 0x10000000
 FLASH_SIZE_DEFAULT = 0x40000
 BACKUP_ADDR_DEFAULT = 0x10020000
@@ -585,15 +585,17 @@ class BLEOTA:
     # ---- 全流程编排 ----
 
     async def flash(self, image_data: bytes, *,
-                     ota_addr: int = OTA_ADDR_DEFAULT,
-                     backup_addr: int = BACKUP_ADDR_DEFAULT,
-                     boot_addr: int = BOOT_ADDR_DEFAULT,
+                     ota_addr: int | None = None,
+                     backup_addr: int | None = None,
+                     boot_addr: int | None = None,
                      signature_data: bytes | None = None,
                      auto_reboot: bool = False,
                      erase_settings: bool = False,
-                     flash_size: int = FLASH_SIZE_DEFAULT,
+                     flash_size: int | None = None,
                      ) -> bool:
-        """执行完整 BLE OTA 固件升级。"""
+        """执行完整 BLE OTA 固件升级；Flash 布局必须由调用方显式核实。"""
+        if any(value is None for value in (ota_addr, backup_addr, boot_addr, flash_size)):
+            raise ValueError("OTA requires explicit ota_addr, backup_addr, boot_addr and flash_size from the target layout")
         file_size = len(image_data)
         validate_flash_layout(
             file_size, ota_addr, backup_addr, boot_addr, flash_size
@@ -724,6 +726,9 @@ async def cmd_info(args):
 
 async def cmd_flash(args):
     """执行 BLE OTA 固件升级。"""
+    print(f"OTA 目标：{args.chip} / SDK {args.sdk_version}")
+    print("OTA Flash 布局来自调用方对目标 SDK/Bootloader 的核实，不使用通用默认布局。")
+
     # 验证固件文件
     try:
         with open(args.bin, 'rb') as f:
@@ -813,15 +818,11 @@ def main():
   # 查看设备 OTA 服务信息
   python ble_ota.py info "YQ-TIRE-V04"
 
-  # OTA 固件升级
-  python ble_ota.py flash "YQ-TIRE-V04" --bin firmware.bin
+  # OTA 固件升级：芯片、SDK 和 Flash 分区必须从目标 Bootloader/SDK 核实
+  python ble_ota.py flash "YQ-TIRE-V04" --bin firmware.bin --chip TS8001 --sdk-version 1.6.4 --ota-addr <verified-ota-address> --backup-addr <verified-backup-address> --boot-addr <verified-boot-address> --flash-size <verified-flash-size> --sign signature.bin --reboot
 
-  # OTA 升级 + 自动重启
-  python ble_ota.py flash "YQ-TIRE-V04" --bin firmware.bin --reboot
-
-  # 指定地址 + 签名文件
-  python ble_ota.py flash "YQ-TIRE-V04" --bin firmware.bin --sign signature.bin
-  --ota-addr 0x10002000 --backup-addr 0x10020000 --reboot -v
+  # 开发环境无签名测试（仍必须显式提供目标布局）
+  python ble_ota.py flash "YQ-TIRE-V04" --bin firmware.bin --allow-unsigned --chip TS8100 --sdk-version 2.0.0 --ota-addr <verified-ota-address> --backup-addr <verified-backup-address> --boot-addr <verified-boot-address> --flash-size <verified-flash-size>
         ''',
     )
 
@@ -846,17 +847,21 @@ def main():
     p_flash = sub.add_parser('flash', help='执行 BLE OTA 固件升级')
     p_flash.add_argument('device', help='设备名或 BLE 地址')
     p_flash.add_argument('--bin', required=True, help='固件 .bin 文件路径')
+    p_flash.add_argument('--chip', required=True, choices=('TS8001', 'TS8100'),
+                         help='目标芯片型号')
+    p_flash.add_argument('--sdk-version', required=True,
+                         help='目标 SDK 精确版本，例如 1.6.4 或 2.0.0')
     p_flash.add_argument('--sign', help='签名 .bin 文件路径 (生产必需, 64 字节)')
     p_flash.add_argument('--allow-unsigned', action='store_true',
                          help='显式允许无签名 OTA（仅开发调试）')
-    p_flash.add_argument('--ota-addr', default='0x10002000',
-                         help='OTA 目标地址 (默认: 0x10002000)')
-    p_flash.add_argument('--backup-addr', default='0x10020000',
-                         help='OTA 备份地址 (默认: 0x10020000)')
-    p_flash.add_argument('--boot-addr', default='0x10000000',
-                         help='启动地址 (默认: 0x10000000)')
-    p_flash.add_argument('--flash-size', default='0x40000',
-                         help='Flash 容量 (默认: 0x40000)')
+    p_flash.add_argument('--ota-addr', required=True,
+                         help='目标 SDK/Bootloader 核实的 OTA 分区地址')
+    p_flash.add_argument('--backup-addr', required=True,
+                         help='目标 SDK/Bootloader 核实的备份分区地址')
+    p_flash.add_argument('--boot-addr', required=True,
+                         help='目标 SDK/Bootloader 核实的启动地址')
+    p_flash.add_argument('--flash-size', required=True,
+                         help='目标芯片实际 Flash 容量；不能套用其他芯片默认值')
     p_flash.add_argument('--reboot', action='store_true',
                          help='烧录完成后自动重启设备')
     p_flash.add_argument('--erase-settings', action='store_true',

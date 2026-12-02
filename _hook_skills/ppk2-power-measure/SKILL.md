@@ -1,6 +1,6 @@
----
+﻿---
 name: ppk2-power-measure
-description: PPK2 (PCA63100 Power Profiler Kit II) 功耗自动测量、电源控制与可选 JLink 烧录恢复。用于自动采集电流/功耗数据、测睡眠电流、广播/连接功耗、电量估算、平均/峰值/分位统计，以及当 PPK2 已为测量接入并给 DUT 供电时保持供电、开关电源或通过 power cycle 冷启动深睡眠芯片后重试 JLink；PPK2 不是普通烧录依赖，协议基于 Nordic pc-nrfconnect-ppk 上位机源码，与硬件包分开。
+description: PPK2 current/power measurement for TS800X. Use only when the user requests measurement; optional DUT power-cycle/output control requires confirmed PPK2 wiring and explicit authorization. J-Link restore is a separate, explicitly requested action.
 ---
 
 # PPK2 功耗自动测量

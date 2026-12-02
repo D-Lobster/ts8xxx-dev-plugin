@@ -1,6 +1,6 @@
 # TS800X SDK 常见问题解答
 
-适用于 SDK V1.5.1+。
+原始资料标注适用于 SDK V1.5.1+。本文件是历史 FAQ，不自动适用于 SDK 2.0 或所有芯片/SDK 组合；使用每条结论前必须核实目标版本的 README、头文件、范例和实现。
 
 ---
 
@@ -746,7 +746,7 @@ ADC 采用延迟初始化——首次需要采样时才初始化，避免与 BLE
 
 1. GPIO 复用功能设为 AF=7：`ts800x_LL_Gpio_Set_Func(PIN, 7)`
 2. Timer 使能：`ts800x_LL_Timer_State_Set(TIMER, ENABLE)`
-3. 检查 GPIO 是否冲突或不支持 PWM（GPIO0/1 为 SWD 引脚；**GPIO2 不支持 PWM，配置会导致系统复位**，见 Q8）
+3. 检查 GPIO 是否冲突或不支持 PWM（GPIO0/1 为 SWD 引脚；**TS8100 GPIO2 不支持 PWM，配置会导致系统复位**，见 Q8）
 4. 互补输出需额外使能：`timer_pwm0n100_en = ENABLE`
 
 #### Q2: PWM 频率/占空比如何计算？
@@ -802,7 +802,7 @@ TimerClock = 24MHz / Divider
 
 #### Q8: GPIO2 能用作 PWM 输出吗？
 
-**不能，且会导致系统复位。** GPIO2 没有复用到任何定时器 PWM 通道，把 GPIO2 配置为
+**仅针对 TS8100：不能，且会导致系统复位。** TS8001 不套用该禁令，以目标资料为准。 GPIO2 没有复用到任何定时器 PWM 通道，把 GPIO2 配置为
 PWM（如 `ts800x_LL_Gpio_Set_Func(GPIO2, 7)` 并启动对应定时器）会引起系统复位，
 而不是简单的"无波形"。
 

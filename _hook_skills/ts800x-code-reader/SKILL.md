@@ -1,6 +1,6 @@
 ---
 name: ts800x-code-reader
-description: Read, explain, and map an existing TS800X codebase, and look up SDK APIs/types/constants from the local SDK. Use for 代码阅读、理解代码、调用链、执行流程、状态机分析、SDK API 查询、函数签名、GPIO/UART/I2C/SPI/ADC/Timer、code map、学习代码库、维护前建立 context/code_map; never invent an API when the SDK is unavailable.
+description: Read and explain an existing codebase and verify SDK APIs/types/constants from the actual target SDK. Use for 代码阅读、调用链、状态机、SDK API 查询和必要的 Code Map；只读分析，不假设固定工程目录，也不虚构 API。
 ---
 
 # TS800X 代码阅读与 SDK 查询
@@ -12,7 +12,7 @@ description: Read, explain, and map an existing TS800X codebase, and look up SDK
 
 1. 确认目标项目根目录、构建目标、SDK 版本和 `.uvprojx`；多个工程时不要擅自选取。
 2. 从工程文件列出实际编译源、include path 和关键宏，而不是仅按目录猜测。
-3. 先查目标项目的 `prebuilt_modules/`、已集成模块和官方例程，评估能否复用。
+3. 先查目标项目已集成/可复用模块；若目标工程或 SDK 实际存在 prebuilt_modules，再检查其内容；同时核对目标 SDK 官方例程。目录不存在时不假定其存在。
 4. 用 `rg` 查声明、实现和调用示例：
    - `rg -n "symbol|type" <sdk-root> -g "*.h" -g "*.c"`
    - `rg -n "#include.*header" <project-root> -g "*.c" -g "*.h"`
@@ -27,7 +27,7 @@ description: Read, explain, and map an existing TS800X codebase, and look up SDK
 
 - 找不到声明时，明确回答"当前 SDK 未找到"，不要凭记忆生成近似 API。
 - 不把旧项目封装函数误写成 SDK 公共接口；不复制整套例程，只提取当前任务必需且已核验的部分。
-- 不修改 `ts800x_sdk/`。需要适配时在 `APP/` 建薄层，并说明原因。
+- 不修改目标 SDK。需要适配时在目标工程实际应用目录建立必要薄层，并说明原因；不固定使用 ts800x_sdk/ 或 APP/ 路径。
 - 文本搜索不是完整 C 解析器；宏、函数指针和链接裁剪造成的不确定性必须明确写出。
 - 涉及 Flash、BLE 协议、RF 或时序异常时，查 `ts800x-sdk-bug-reference`，但候选缺陷仍需当前版本证据。
 

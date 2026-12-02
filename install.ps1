@@ -313,6 +313,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $profileDir "package.json"))) {
 }
 
 $action = "install"
+$packageSource = $sourceDir
 $installSource = $sourceDir
 if ($NoCopy) {
     if ((Get-NormalizedPath $sourceDir) -ne (Get-NormalizedPath $managedDir)) {
@@ -326,6 +327,9 @@ if ($NoCopy) {
         }
         if ($DryRun) {
             Write-Host "[PLAN] copy $sourceDir -> $managedDir"
+            # Read package files from source, but preview links/env at their final install path.
+            $packageSource = $sourceDir
+            $installSource = $managedDir
         } else {
             if (Test-Path -LiteralPath $managedDir) {
                 Remove-Item -LiteralPath $managedDir -Recurse -Force
@@ -333,15 +337,17 @@ if ($NoCopy) {
             New-Item -ItemType Directory -Path (Split-Path -Parent $managedDir) -Force | Out-Null
             Copy-Item -LiteralPath $sourceDir -Destination $managedDir -Recurse -Force
             Write-Host "[PASS] copied plugin to $managedDir"
+            $packageSource = $managedDir
+            $installSource = $managedDir
         }
-        $installSource = $managedDir
     } else {
         Write-Host "[INFO] already running from the install directory $managedDir"
+        $packageSource = $managedDir
+        $installSource = $managedDir
     }
 }
-
 # 1) 合并预设声明到 profile patch 层
-$sourceFile = Join-Path $installSource $patchFileName
+$sourceFile = Join-Path $packageSource $patchFileName
 $blockText = Get-SourceBlockText -PatchPath $sourceFile
 $currentText = $null
 if (Test-Path -LiteralPath $targetPatch) {
@@ -380,7 +386,7 @@ if ((Normalize-PatchText $newText) -eq (Normalize-PatchText ([string]$currentTex
 }
 
 # 2) 技能目录链接
-$hookSkillsDir = Join-Path $installSource "_hook_skills"
+$hookSkillsDir = Join-Path $packageSource "_hook_skills"
 if (-not (Test-Path -LiteralPath $hookSkillsDir)) {
     Fail "_hook_skills is missing in $installSource; the package is incomplete"
 }
@@ -391,7 +397,8 @@ $linked = 0
 $skipped = 0
 foreach ($skill in Get-ChildItem -LiteralPath $hookSkillsDir -Directory) {
     $target = Join-Path $skillsRoot $skill.Name
-    if (Test-JunctionTarget -LinkPath $target -ExpectedTarget $skill.FullName) {
+    $linkTarget = Join-Path $installSource ("_hook_skills\" + $skill.Name)
+    if (Test-JunctionTarget -LinkPath $target -ExpectedTarget $linkTarget) {
         continue
     }
     if (Test-Path -LiteralPath $target) {
@@ -407,9 +414,9 @@ foreach ($skill in Get-ChildItem -LiteralPath $hookSkillsDir -Directory) {
         }
     }
     if ($DryRun) {
-        Write-Host "[PLAN] link $skillsRoot\$($skill.Name) -> $($skill.FullName)"
+        Write-Host "[PLAN] link $skillsRoot\$($skill.Name) -> $linkTarget"
     } elseif ($Mode -eq "Junction") {
-        New-Item -ItemType Junction -Path $target -Target $skill.FullName | Out-Null
+        New-Item -ItemType Junction -Path $target -Target $linkTarget | Out-Null
     } else {
         Copy-Item -LiteralPath $skill.FullName -Destination $target -Recurse -Force
     }
@@ -430,6 +437,11 @@ if (-not $NoSetEnv) {
 }
 
 Write-Host ""
-Write-Host "[PASS] ts8xxx-dev-plugin $workflowVersion installed (skills linked: $linked)"
-Write-Host "[NEXT] 1) 重启 DeepSeek Harness（Web 端刷新页面）；2) 新建会话时在预设选择器中选择「TS8XXX 系列开发」；"
-Write-Host "[NEXT] 3) 需要校验时运行 install.ps1 -Check；卸载运行 install.ps1 -Uninstall"
+if ($DryRun) {
+    Write-Host "[PLAN] ts8xxx-dev-plugin $workflowVersion dry-run complete (skills to link: $linked)"
+    Write-Host "[NEXT] Dry-run only; no files, profile patches, skill links or user environment variables were changed."
+} else {
+    Write-Host "[PASS] ts8xxx-dev-plugin $workflowVersion installed (skills linked: $linked)"
+    Write-Host "[NEXT] 1) 重启 DeepSeek Harness（Web 端刷新页面）；2) 新建会话时在预设选择器中选择「TS8XXX 系列开发」；"
+    Write-Host "[NEXT] 3) 需要校验时运行 install.ps1 -Check；卸载运行 install.ps1 -Uninstall"
+}
