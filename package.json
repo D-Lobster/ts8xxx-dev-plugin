@@ -6,7 +6,7 @@
   "exports": {
     ".": "./index.js"
   },
-  "description": "TS8XXX series development plugin for DeepSeek Harness: 24 skills, R01-R29, L1/L2/L3 workflow, build/flash/OTA/log/power tools; supports TS8001 and TS8100 with SDK 1.x and 2.0.x.",
+  "description": "TS8XXX series development plugin for DeepSeek Harness: agent preset + TS800X BLE firmware workflow skills (patch layer only).",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -45,9 +45,5 @@
     "CHANGELOG.md",
     "LICENSE",
     "README.md"
-  ],
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/D-Lobster/ts8xxx-dev-plugin.git"
-  }
+  ]
 }
