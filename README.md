@@ -24,7 +24,7 @@
 需要本机已安装 DSH，且具备插件安装权限：
 
 ```powershell
-dsh plugin --profile desktop add github:D-Lobster/ts8xxx-dev-plugin
+dsh plugin --profile desktop add ts8xxx-dev-plugin@latest
 ```
 
 安装后按 DSH 提示刷新/重启宿主，新建会话时选择「TS8XXX 系列开发」。
