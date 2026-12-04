@@ -39,7 +39,7 @@ for (const { name, source } of workflow.skills) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || source !== `_hook_skills/${name}`) {
     throw new Error(`Invalid canonical skill path for ${name}`);
   }
-  const original = read(`${source}/SKILL.md`);
+  const original = read(source + '/SKILL.md').replace(/^\uFEFF/, '');
   const sections = original.match(/^(---\r?\n[\s\S]*?\r?\n---\r?\n)([\s\S]*)$/);
   if (!sections || !sections[1].split(/\r?\n/).includes(`name: ${name}`)) {
     throw new Error(`Invalid canonical frontmatter for ${name}`);

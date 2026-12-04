@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ts8xxx-development",
-  "version": "2.2.3",
+  "version": "2.2.5",
   "description": "TS8XXX 固件开发、审核和 Windows 工具工作流。",
   "author": { "name": "D-Lobster" },
   "repository": "https://github.com/D-Lobster/ts8xxx-dev-plugin",
