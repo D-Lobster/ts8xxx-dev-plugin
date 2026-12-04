@@ -1,148 +1,121 @@
 # TS8XXX 系列开发插件 · DeepSeek Harness
 
-把 **TS8XXX 系列芯片（当前支持 TS800X / SDK V1.5–V1.6）的 BLE 固件开发工作流**
-装进 DeepSeek Harness（DSH）：一个预设「TS8XXX 系列开发」，
-加 24 个可自动路由的技能（编码规范 R01-R29、Keil 构建、JLink/UART/OTA 烧录、
-日志分析、代码质量、依赖分析、终审等）。后续新增芯片/SDK 版本时在同一插件内扩展技能。
+将 TS8XXX BLE 固件开发工作流接入 DeepSeek Harness（DSH）。插件提供「TS8XXX 系列开发」Agent Preset，以及 24 个随包技能、R01-R29 编码规范、L1/L2/L3 执行流程和正式交付审查。
 
-- 版本：见 [`VERSION`](VERSION)（独立插件版本）
-- 许可：[MIT](LICENSE)
-- 依赖：Windows + PowerShell 5.1+、已安装 DeepSeek Harness（无需 pnpm、无需 npm）
+**当前支持范围：TS8001 / TS8100，SDK 1.x / 2.0.x。** 规则按实际芯片、SDK 版本和板级配置选择，不把 SDK 1.x 专属规则套用到 SDK 2.0。
 
-安装后，新建会话时在预设选择器里选择「**TS8XXX 系列开发**」，agent 即按 TS8XXX 工作流
-执行：模块闭环（build 0/0 → 烧录 verify → 日志/硬件验证 → code-quality → 终审），
-硬性红线（SDK 只读、ISR 禁 LOG/Flash、R27 BBTIME 存活检测、R28 RAM 24K、R29 -O1 编译等）。
+- 版本：`VERSION`（与 `workflow.manifest.json` 的 `workflow_version` 一致）
+- 许可：MIT
+- 运行环境：Windows + DeepSeek Harness；ZIP 安装路线需要 PowerShell 5.1+
+- 技能：24 个，含构建、J-Link、UART、BLE OTA、日志、功耗、代码质量、依赖分析和终审
 
-## 开发模式
+## 本版重点
 
-L1 日常修改、编译、测试烧录走快速闭环；L2 模块完成执行质量/依赖/回归；L3 客户交付执行 R01-R29 逐条证据与独立终审。详见 WORKFLOW.md。
-
-## GPT 远程开发
-
-ChatGPT 可通过已授权的 Remote Desktop Commander 读取本包 Skill 并在 Windows 上执行同一工具链；这不是 ChatGPT 原生 DSH 插件安装。使用方法见 [GPT_REMOTE.md](GPT_REMOTE.md)。
+- 统一有线烧录授权：明确调试中重新下载固件时默认包含整片擦除，覆盖 J-Link、UART RTS 和手动 RESET；只探测/只读不擦除，BLE OTA 保持独立策略。
+- 同步 2026-12-02 的工作流源码：更新 L1/L2/L3、R01-R29 条件适用规则及技能内容。
+- 明确 R20 / R22 / R27 / R28 / R29 的芯片和 SDK 适用边界。
+- UART 仅保留 RTS 硬件复位自动烧录，以及手动 RESET 进入 ROM Bootloader；不再提供 A0/A1 + Magic Key 软件复位、BREAK 唤醒和 MCU 解析器示例。
+- DSH 插件管理器/市场安装通过 `customSkillDirs` 自动发现包内技能；ZIP 安装脚本则使用 Junction 链接。两条路线二选一，避免重复列出技能。
+- 保留 ChatGPT Remote Desktop Commander 工作方式，见 [GPT_REMOTE.md](GPT_REMOTE.md)。
 
 ## 安装
 
-### 方式一：下载 ZIP（推荐，无需 pnpm）
+### 方式一：DSH 插件管理器（推荐）
 
-1. 在本仓库页面点 **Code → Download ZIP**，解压到任意目录；
-2. 打开 PowerShell，执行：
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\ts8xxx-dev-plugin\install.ps1
-```
-
-3. 重启 DeepSeek Harness（Web 端刷新页面），新建会话选择预设「TS8XXX 系列开发」。
-
-### 方式二：DSH 插件管理器（github 源）
-
-需要本机有 pnpm，且 DSH 具备插件安装权限：
+需要本机已安装 DSH，且具备插件安装权限：
 
 ```powershell
 dsh plugin --profile desktop add github:D-Lobster/ts8xxx-dev-plugin
 ```
 
-安装后按提示重启宿主；后续用 `dsh plugin --profile desktop list` 查看。
+安装后按 DSH 提示刷新/重启宿主，新建会话时选择「TS8XXX 系列开发」。
 
-### 方式三：插件市场
+### 方式二：插件市场
 
-本仓库已打上 GitHub topic `dsh-plugin`，会被 DSH 插件市场/索引按 topic 自动聚合；
-市场安装即等价于上面的 github 源安装。若你的客户端支持「发现 → 索引源」，
-也可直接把本仓库地址加为插件源。
+在 DSH 插件市场搜索「TS8XXX 系列开发」或 `ts8xxx-dev-plugin`。本仓库保留 `dsh-plugin` topic 和 `index.js` 市场入口。
 
+### 方式三：ZIP + install.ps1
 
-### 方式四：本地目录 / Git clone
+1. 在 GitHub 仓库选择 **Code → Download ZIP** 并解压。
+2. 打开 PowerShell，在插件目录运行：
 
 ```powershell
-git clone https://github.com/D-Lobster/ts8xxx-dev-plugin.git
-# 直接运行仓库根目录的 install.ps1（本仓库根目录即插件包）
-powershell -NoProfile -ExecutionPolicy Bypass -File .\ts8xxx-dev-plugin\install.ps1 -NoCopy
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-## 安装脚本做了什么
+3. 刷新/重启 DSH，新建会话并选择「TS8XXX 系列开发」。
 
-`install.ps1` 会把本插件安装到 `%USERPROFILE%\.dsh\plugins\ts800x-workflow`，然后：
-
-1. 把 `cordis.patch.yml` 的预设声明合并进 `%USERPROFILE%\.dsh\profiles\<profile>\cordis.patch.yml`
-   的托管块（带标记，可校验、可卸载）；
-2. 把 `_hook_skills` 下的技能以 **Junction** 链接到 `%USERPROFILE%\.agents\skills`
-   （DSH 的 `dsh-skill-filesystem` 默认扫描该目录，不复制技能正文）；
-3. 设置用户环境变量 `TS800X_WORKFLOW_ROOT` 指向安装目录；
-4. 用已安装 DSH 的解析器校验预设声明（`check_preset_patch.mjs`），失败即不写入。
-
-常用参数：
+常用命令：
 
 ```powershell
-# 校验安装完整性
+# 校验安装
 .\install.ps1 -Check
-# 预览计划，不写文件
+
+# 预览，不写入
 .\install.ps1 -DryRun
-# 指定 DSH profile（默认读包内配置）
-.\install.ps1 -Profile web
-# 升级/替换已存在的同名技能链接
+
+# 指定 DSH profile
+.\install.ps1 -Profile desktop
+
+# 更新已有安装/替换冲突的同名技能链接
 .\install.ps1 -Force
-# 不复制到安装目录，直接使用当前文件夹
+
+# 不复制到安装目录，直接使用当前目录
 .\install.ps1 -NoCopy
-# 卸载（移除托管块、技能链接、安装目录）
+
+# 卸载托管块、技能链接和安装目录
 .\install.ps1 -Uninstall
 ```
 
-## 两条安装路线的技能注册方式
+### 两种技能发现方式必须二选一
 
-| 路线 | 预设来源 | 技能如何被发现 |
+| 安装路线 | 预设来源 | 技能发现方式 |
 |---|---|---|
-| 插件管理器 / 市场安装（bundle patch 层） | 包内 `cordis.patch.yml` | `skill-filesystem` 的 `customSkillDirs` 指向包内 `_hook_skills` |
-| `install.ps1`（ZIP / 本地 clone） | 合并进 profile patch 的托管块 | 每个技能以 Junction 链到 `%USERPROFILE%\.agents\skills` |
+| 插件管理器 / 市场 | bundle 内 `cordis.patch.yml` | `skill-filesystem.customSkillDirs` 指向包内 `_hook_skills` |
+| ZIP / 本地目录 + `install.ps1` | 合并到 profile patch 的托管块 | Junction 链接到 `%USERPROFILE%\.agents\skills` |
 
-两条路线**二选一**：同时使用会让同一技能被列出两次。
+不要同时安装两条路线，否则技能可能重复显示。
 
-## 维护检查
+## 规则适用说明
 
-Node.js 运行 npm run sync:rules、npm run check:plugin、npm run test:app-audit；实际 APP 扫描入口见 ts800x-static-analysis。旧工作流仓库不再作为发布源。
+先识别芯片和 SDK，再选择规则：
+
+- R20：GPIO2 禁止 PWM 仅适用于 TS8100。
+- R22：统一多速率时基适用于 SDK 1.x；SDK 2.0 按自身架构处理。
+- R27：BBTIME 存活检测仅对启用 BLE 的 SDK 1.x 工程强制。
+- R28：依据实际 RAM、linker/map、保留区和休眠配置核验，不假定固定 16K/24K。
+- R29：SDK 1.x 强制 -O1 且无单文件优化覆盖；SDK 2.0 不设统一优化等级。共享变量并发安全适用于所有版本。
+
+完整规则见 [RULES/CODING_STANDARD.md](RULES/CODING_STANDARD.md)，流程见 [WORKFLOW.md](WORKFLOW.md)。
+
+## GPT 远程开发
+
+ChatGPT 可通过用户授权的 Remote Desktop Commander 读取本插件 Skill 并在 Windows 上操作工程。它不是 ChatGPT 原生加载 DSH bundle。每个新会话先提供插件绝对路径和目标工程路径，并遵循 [GPT_REMOTE.md](GPT_REMOTE.md)。
+
+## 维护与验证
+
+本仓库不需要安装 npm 依赖。安装 Node.js 后可在插件根目录执行：
+
+```powershell
+npm run check:plugin
+npm run test:app-audit
+```
+
+- `check:plugin`：检查版本一致性、24 个随包技能、hooks、R01-R29、清单路径和包文件。
+- `test:app-audit`：运行 APP 静态扫描器的正向/反向样例测试。
+- APP 扫描结果是静态候选项，不是自动 PASS；需人工复核。
 
 ## 包内结构
 
 | 路径 | 说明 |
 |---|---|
-| `install.ps1` | 自包含安装/校验/卸载脚本 |
-| `cordis.patch.yml` | DSH 预设声明（`@deepseek-ai/dsh-agent-preset`） |
-| `package.json` | DSH bundle 清单（`dsh.bundle.patch` 指向预设声明） |
-| `check_preset_patch.mjs` | 预设声明校验器（调用已安装 DSH 的解析器） |
-| `workflow.manifest.json` | 技能清单与宿主映射（规范优先级第一层） |
-| `WORKFLOW.md` / `AGENTS.md` | 完整流程与工作流规则入口 |
-| `RULES/` | `CODING_STANDARD.md`（R01-R29）、`REVIEW_CHECKLIST.md` |
-| `TEMPLATES/` | `PROGRESS.md` / `TODO.md` / `MEMORY.md` 模板 |
-| `_hook_skills/` | 24 个技能及其脚本（构建、烧录、日志、OTA、功耗、审查等） |
-| `VERSION` / `CHANGELOG.md` / `LICENSE` | 版本、更新日志、许可 |
-
-> 任一技能目录的上两级（`<skill-dir>/../..`）即工作流根，内含上面的规范文件，
-> 所以 `TS800X_WORKFLOW_ROOT` 指向安装目录即可被所有技能正确定位。
-
-## 验证安装
-
-```powershell
-# 安装完整性
-powershell -NoProfile -ExecutionPolicy Bypass -File .\ts8xxx-dev-plugin\install.ps1 -Check
-
-# 预设声明是否出现在组合配置中（profile 名按实际改）
-dsh --profile desktop --dump-config | Select-String preset-ts8xxx-dev
-```
-
-DSH 中新建会话 → 预设选「TS8XXX 系列开发」→ 输入「编译固件」或「烧录固件」，
-agent 应自动加载 `ts800x-build` / `ts800x-flash` 技能。
-
-## 常见问题
-
-| 现象 | 处理 |
-|---|---|
-| 提示 profile 不存在 | 先启动一次该 profile（`dsh --profile desktop`），或用 `-Profile <name>` |
-| 预设选择器里没有「TS8XXX 系列开发」 | 重启 DSH / 刷新 Web 页面；再跑 `install.ps1 -Check` |
-| agent 说找不到技能 | 检查 `%USERPROFILE%\.agents\skills` 下是否有 ts800x-* 目录 |
-| 提示 patch 校验失败 | 多为 DSH 大版本升级后插件包改名；把报错反馈，更新插件后重装 |
-| 想恢复原状 | `install.ps1 -Uninstall`，重启 DSH |
-
-## 与工作流仓库的关系
-
-本仓库由 TS800X 工作流仓库的 `build_dsh_plugin.ps1` 生成，**请勿直接手改包内文件**；
-规则/技能/预设的修改都在工作流仓库进行，然后重新生成、打 tag 发版
-（见 `build_dsh_plugin.ps1` 与 `CHANGELOG.md`）。
+| `cordis.patch.yml` | DSH Agent Preset 声明及插件管理器技能发现配置 |
+| `package.json` / `index.js` | DSH bundle 与市场入口 |
+| `workflow.manifest.json` | 版本、技能、hooks、执行等级和宿主映射 |
+| `AGENTS.md` / `WORKFLOW.md` | DSH 会话规则与开发流程 |
+| `GPT_REMOTE.md` | ChatGPT + Remote Desktop Commander 接入说明 |
+| `RULES/` | R01-R29 编码规范和终审清单 |
+| `TEMPLATES/` | PROGRESS / TODO / MEMORY 模板 |
+| `_hook_skills/` | 24 个技能及其脚本、参考资料 |
+| `scripts/` | 插件一致性检查和 APP 审计工具 |
+| `install.ps1` | 独立安装、校验和卸载脚本 |

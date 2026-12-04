@@ -3,3 +3,8 @@
 *.tmp
 dist/
 node_modules/
+
+# Python bytecode must never enter the published plugin tarball
+__pycache__/
+*.py[cod]
+.pytest_cache/

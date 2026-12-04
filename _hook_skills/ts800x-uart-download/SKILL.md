@@ -1,6 +1,6 @@
----
+﻿---
 name: ts800x-uart-download
-description: TS800X ROM bootloader UART 固件下载。两种模式：RTS 硬件复位自动烧录（无人值守，AI 推荐）和人工按 RESET 手动模式。用于串口烧录、UART 下载、等待硬件 RESET、A0/A1 开发诊断；与 JLink 有线烧录和 BLE OTA 分开。
+description: TS8001/TS8100 ROM bootloader UART download via RTS hardware reset or manual RESET. Firmware writes require explicit --chip and full-chip --erase; Flash capacity/erase blocks follow the selected chip profile or verified override. Separate from J-Link and BLE OTA.
 ---
 
 # TS800X UART 下载
@@ -10,13 +10,14 @@ description: TS800X ROM bootloader UART 固件下载。两种模式：RTS 硬件
 
 默认有线方式仍是 `ts800x-flash`（JLink）；只有用户明确要求串口时才使用本 Skill。
 
+**调试烧录授权规则：用户明确要求调试且本次流程需要重新下载固件，或明确要求固件烧录时，默认整片擦除已包含在本次烧录授权内，不得在 RTS SYNC 成功后再次询问擦除授权。** TS8001 / TS8100 按芯片配置擦除完整 Flash；RTS 自动复位和手动 RESET 使用相同规则。只有 `--sync-only` 只探测时不擦除；BLE OTA 不适用本规则。
+
 ## 两种模式选择
 
 | 模式 | 进入 bootloader 手段 | 是否需要人工 | 脚本 | 适用场景 |
 |------|----------------------|--------------|------|---------|
 | **RTS 自动（AI 推荐）** | RTS 管脚拉低 100ms 触发硬件复位 | 不需要 | `rts_uart_download.py` | CI/无人值守/AI 反复烧录验证 |
 | 人工 RESET | 用户手动按 RESET | 需要 | `uart_download.py --wait-reset` | 无 RTS 接线的板子 |
-| A0/A1 软件复位 | 软件复位 | 不能保证进 ROM | `uart_download.py --reset` | 仅开发诊断 |
 
 ---
 
@@ -61,7 +62,7 @@ python "<skill-dir>\rts_uart_download.py" --list
 
 # AI 自动烧录 HEX（RTS 复位 → SYNC → 下载 → BOOT）
 python "<skill-dir>\rts_uart_download.py" `
-  --firmware firmware.hex --port COM15 --erase
+  --firmware firmware.hex --chip TS8001 --port COM15 --erase
 
 # 只探测：RTS 复位后确认 ROM bootloader 响应，不写 Flash
 python "<skill-dir>\rts_uart_download.py" `
@@ -85,7 +86,7 @@ python "<skill-dir>\rts_uart_download.py" `
 3. **复位脉冲**：`setRTS(True)` 保持 `--rts-hold-ms`（默认 100ms）。
 4. `setRTS(False)` 释放 → 芯片上电 → 进入 ROM bootloader。
 5. 立即以 30ms 间隔连续发送 SYNC，直到收到响应（`--sync-timeout` 内）。
-6. `[--baud] → [--erase] → DOWNLOAD → BOOT`。
+6. `[--baud] → 整片 ERASE（必需）→ DOWNLOAD → BOOT`。
 
 ---
 
@@ -104,16 +105,18 @@ TS800X 只有 POR 或硬件 RESET 才会进入 ROM bootloader。`NVIC_SystemRese
 ```powershell
 # 推荐：烧录 HEX（自动解析地址，弹窗等待 RESET）
 python "<skill-dir>\uart_download.py" `
-  --firmware firmware.hex --port COM3 --wait-reset
+  --firmware firmware.hex --chip TS8001 --port COM3 --wait-reset --erase
 
 # 烧录 .bin（需指定 --address）
 python "<skill-dir>\uart_download.py" `
-  --firmware firmware.bin --address 0x10000000 --port COM3 --wait-reset
+  --firmware firmware.bin --chip TS8100 --address 0x10000000 --port COM3 --wait-reset --erase
 
 # 远程桌面等弹窗不便时用纯控制台提示
 python "<skill-dir>\uart_download.py" `
   --port COM3 --wait-reset --sync-only --no-popup -V
 ```
+
+Ordinary UART download without --wait-reset does not reset the target; the chip must already be in ROM Bootloader. If the application is running, use --wait-reset for manual RESET or use the RTS hardware-reset script.
 
 ---
 
@@ -123,7 +126,7 @@ python "<skill-dir>\uart_download.py" `
 2. 确认串口、TX/RX/GND、供电和目标板；关闭其他串口程序。
 3. 工具解析固件并校验地址、长度和 Flash 范围。
 4. 执行下载；退出码非 0 均视为失败。
-5. 读取日志并进行人工/功能验证，再记录硬件验证证据。
+5. 完成下载及协议校验后默认停止，汇报预期现象并等待用户测试；仅按用户明确要求或正式验收任务读取日志、执行功能验证并记录证据。
 6. 模块完成或最终交付前补齐 code-quality、第二次 0/0 构建、依赖分析和终审。
 
 ---
@@ -134,9 +137,11 @@ python "<skill-dir>\uart_download.py" `
 |------|------|
 | `--firmware` | `.bin` 或 `.hex`（HEX 自动解析地址，忽略 `--address`） |
 | `--address` | BIN 基地址，默认 `0x10000000`；HEX 自动从文件解析 |
-| `--flash-size` | Flash 容量，用于地址范围校验（默认 `0x40000`） |
-| `--erase` | 显式请求擦除；默认不擦除 |
-| `--erase-blocks` | 每块 4 KiB，必须落在 Flash 容量内 |
+| `--chip` | 实际写入必填：`TS8001` 或 `TS8100`；SYNC-only 可省略 |
+| `--chip` | 固件写入必填：`TS8001` 或 `TS8100`；SYNC-only 可省略 |
+| `--flash-size` | 默认按芯片配置：TS8001 `0x40000` / 64 × 4 KiB；TS8100 `0x80000` / 128 × 4 KiB；可用参数或环境变量覆盖 |
+| `--erase` | 实际固件写入必需；执行整片 Flash 擦除 |
+| `--erase-blocks` | 每块 4 KiB；使用 `--erase` 时必须等于整片 Flash 的块数，禁止部分擦除冒充整片擦除 |
 | `--baud` | 下载波特率，默认 `115200`（RTS 模式，必须先支持才可切换） |
 | `--sync-only` | 只验证 ROM SYNC，不读取固件、不擦除、不下载 |
 | `--no-popup` | 与 `--wait-reset` 同用；只用控制台显示等待状态 |
@@ -160,8 +165,7 @@ python "<skill-dir>\uart_download.py" `
 支持记录类型：`0x00` 数据（按地址填充）、`0x01` EOF、`0x02` 扩展段地址、`0x04` 扩展线性地址；
 `0x03`/`0x05` 起始地址忽略。
 
-解析规则：每行校验（长度、ASCII HEX、checksum）、重叠检测、未填充区域用 `0xFF` 占位、
-地址跨度限制（默认 256KB，`--flash-size` 可调整）、最终地址必须 4 字节对齐。
+解析规则：每行校验（长度、ASCII HEX、checksum）、重叠检测、未填充区域用 `0xFF` 占位、地址跨度按明确芯片的 Flash 容量校验（TS8001 默认 256KB、TS8100 默认 512KB；`--flash-size` 可覆盖）、最终地址必须 4 字节对齐。
 
 ## ROM 响应协议
 
@@ -171,15 +175,6 @@ ROM 响应允许两种长度：
 
 两种形式都必须通过 header checksum。BOOT 无响应默认失败，除非显式使用
 `--allow-boot-no-response`。
-
-## A0/A1 开发解析器
-
-`soft_reset.c/.h` 是可选的传输层无关开发解析器，不自动注入项目，也不定义 UART ISR、
-初始化 UART、阻塞发送或直接复位。集成前必须先检查项目 UART 架构，由项目代码完成：
-UART ISR 收字节调 `soft_reset_rx_byte_isr()`、主循环调 `soft_reset_process()`、
-RESET 由主循环执行项目认可的 SoC 复位流程。
-
-这是开发后门。量产/交付前必须删除解析器及调用点，并由终审确认。
 
 ## 失败判定
 

@@ -1,17 +1,35 @@
 # 更新日志
 
-版本号与 TS8XXX 工作流版本（`workflow.manifest.json` 的 `workflow_version`）保持一致。
+版本号与本插件 `workflow.manifest.json` 的 `workflow_version` 保持一致。
+
+## v2.2.5
+
+统一固件烧录授权和整片擦除策略：
+
+- 用户明确要求调试且本次流程需要重新下载固件，或明确要求固件烧录时，整片 Flash 擦除属于本次烧录授权，不再重复询问。
+- J-Link、UART RTS、UART 手动 RESET 统一执行 TS8001 / TS8100 整片擦除；只探测/只读操作不擦除，BLE OTA 保持独立策略。
+- J-Link 底层拒绝显式范围擦除；先校验固件所有段的地址范围，再执行 Chip Erase。
+- 增加 TS8001 / TS8100 整片擦除与拒绝局部擦除的参数化测试。
+- 同步 DSH 与 ChatGPT 远程开发入口和相关 Skills。
+
+## v2.2.4
+
+同步 2026-12-02 的 TS8XXX 工作流源码，发布内容与工作流仓库保持一致：
+
+- 更新 DSH 随包 24 个技能、R01-R29 规范、终审清单及 L1/L2/L3 流程。
+- 按实际芯片与 SDK 明确 R20、R22、R27、R28、R29 的适用范围，移除旧版将 SDK 1.x 规则套用于所有目标的表述。
+- 同步 UART 下载流程：仅保留 RTS 硬件复位自动烧录和手动 RESET 进入 ROM Bootloader；移除 A0/A1 + Magic Key、BREAK 唤醒和 MCU 解析器示例。
+- 保留插件管理器/市场安装的 `customSkillDirs` 技能自注册能力，以及 ZIP 安装路线的 Junction 技能链接。
+- 修正插件构建流程：只打包 manifest 注册且位于 `_hook_skills` 的 DSH 技能；保留 GPT Remote 说明、插件检查/APP 审计脚本；构建时执行一致性和测试校验。
+- 清理旧发布包中不再属于当前 UART 流程的文件及缓存产物。
+- 修复 install.ps1 -DryRun 在未安装状态下错误读取目标目录，以及预览链接目标和完成状态不准确的问题。
 
 ## v2.2.3
 
 修复插件管理器/市场安装路线下技能不注册的问题：
 
-- 预设声明为 `skill-filesystem` 补 `customSkillDirs`，指向包内 `_hook_skills`。
-  此前只有 `install.ps1` 的 Junction 路线能发现技能，市场安装完成后 24 个技能
-  目录已在盘上但不进入会话；
-- README 修正预设行 id（`preset-ts8xxx-dev`，原文误写 `preset-ts800x-dev`），
-  并新增两条安装路线的技能注册对照表（二选一，同时使用会重复列出）；
-- 技能、规则（R01-R29）、流程与本版无关改动为零；三处版本号保持一致。
+- 预设声明为 `skill-filesystem` 补 `customSkillDirs`，指向包内 `_hook_skills`。此前只有 `install.ps1` 的 Junction 路线能发现技能。
+- README 修正预设行 id（`preset-ts8xxx-dev`），并新增两条安装路线的技能注册对照表（二选一，同时使用会重复列出）。
 
 ## v2.2.2
 
@@ -24,29 +42,23 @@
 
 插件市场收录准备：
 
-- 新增 `index.js` 导出 `apply(ctx)`（市场收录要求；bundle patch 层本身不产生 Host 行，
-  该导出为兼容性空实现）；
-- `package.json` 增加 `main`/`exports` 与 `dsh-plugin` 等 keywords；
+- 新增 `index.js` 导出 `apply(ctx)`（bundle patch 层本身不产生 Host 行，该导出为兼容性空实现）。
+- `package.json` 增加 `main` / `exports` 与 `dsh-plugin` 等 keywords。
 - GitHub 仓库添加 `dsh-plugin` topic（市场按 topic 自动聚合）。
 
 ## v2.2.0
 
-插件家族化重命名（为后续芯片与 SDK 版本预留）：
+插件家族化重命名：
 
-- 仓库/包名：`ts8xxx-dev-plugin`；预设 id：`ts8xxx-dev`；显示名：「TS8XXX 系列开发」；
-- 当前支持 TS800X / SDK V1.5–V1.6；后续新增芯片或 SDK 版本时在同一插件内扩展技能，
-  不再改仓库名；
-- `package.json` 移除 `private`，为后续发布到 npm 插件市场做准备；
-- 自包含安装包与 `install.ps1` 行为不变（预设合并、技能链接、环境变量、`-Check`/`-Uninstall`）。
+- 仓库/包名：`ts8xxx-dev-plugin`；预设 id：`ts8xxx-dev`；显示名：「TS8XXX 系列开发」。
+- 移除旧仓库名绑定，为后续在同一插件内扩展芯片和 SDK 版本预留空间。
+- `package.json` 移除 `private`，为插件市场发布准备。
 
 ## v2.1.0
 
 首个公开版本：
 
-- DeepSeek Harness Agent Preset「TS8XXX 系列开发」（`@deepseek-ai/dsh-agent-preset` 声明）；
-- 自包含安装包：预设 + 24 个 ts800x 技能 + 规则（R01-R29）+ 工作流规范；
-- `install.ps1`：一条命令完成预设合并、技能链接（Junction）、环境变量配置，
-  支持 `-Check` / `-DryRun` / `-Uninstall` / `-Force` / `-Profile` / `-Mode Copy`；
-- `check_preset_patch.mjs`：用已安装 DSH 的解析器校验预设声明，校验失败不写入；
-- 支持两种安装路线：ZIP + `install.ps1`（无需 pnpm），或 DSH 插件管理器
-  `dsh plugin add github:D-Lobster/ts8xxx-dev-plugin`。
+- DeepSeek Harness Agent Preset「TS8XXX 系列开发」。
+- 自包含安装包：预设 + 24 个 TS8XXX 技能 + R01-R29 规则 + 工作流规范。
+- `install.ps1` 支持预设合并、技能 Junction、环境变量、`-Check` / `-DryRun` / `-Uninstall` / `-Force` / `-Profile` / `-Mode Copy`。
+- `check_preset_patch.mjs` 使用已安装 DSH 解析器校验预设声明。

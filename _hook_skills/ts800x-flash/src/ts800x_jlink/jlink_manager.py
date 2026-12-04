@@ -1,6 +1,7 @@
-"""Safe TS800X JLink connection, flash, debug, and RTT operations."""
+"""Safe TS8001/TS8100 J-Link connection, flash, debug, and RTT operations."""
 
 import os
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 import pylink
@@ -19,6 +20,82 @@ TS800X_UNLOCK_VALUE = 0x00000202
 TS800X_RTT_CB_ADDR = 0x20005F00
 TS800X_RTT_UP_BUFFER = 0x20002988
 TS800X_CHIP_NAME = "TS800X"
+
+TS810X_FLASH_BASE = 0x10000000
+TS810X_FLASH_SIZE = int(
+    os.getenv("TS8100_FLASH_SIZE", os.getenv("TS810X_FLASH_SIZE", "0x80000")),
+    0,
+)
+TS810X_DEFAULT_SPEED = 4000
+TS810X_CHIP_NAME = "TS810X"
+
+
+@dataclass(frozen=True)
+class ChipProfile:
+    """J-Link and Flash geometry for one supported chip family."""
+
+    name: str
+    jlink_device: str
+    flash_base: int
+    flash_size: int
+    default_speed: int
+    unlock_addr: Optional[int]
+    unlock_value: Optional[int]
+    rtt_cb_addr: Optional[int]
+    rtt_up_buffer: Optional[int]
+
+
+TS8001_PROFILE = ChipProfile(
+    name="TS8001",
+    jlink_device=TS800X_CHIP_NAME,
+    flash_base=TS800X_FLASH_BASE,
+    flash_size=TS800X_FLASH_SIZE,
+    default_speed=TS800X_DEFAULT_SPEED,
+    unlock_addr=TS800X_UNLOCK_ADDR,
+    unlock_value=TS800X_UNLOCK_VALUE,
+    rtt_cb_addr=TS800X_RTT_CB_ADDR,
+    rtt_up_buffer=TS800X_RTT_UP_BUFFER,
+)
+
+TS8100_PROFILE = ChipProfile(
+    name="TS8100",
+    jlink_device=TS810X_CHIP_NAME,
+    flash_base=TS810X_FLASH_BASE,
+    flash_size=TS810X_FLASH_SIZE,
+    default_speed=TS810X_DEFAULT_SPEED,
+    unlock_addr=None,
+    unlock_value=None,
+    rtt_cb_addr=None,
+    rtt_up_buffer=None,
+)
+
+CHIP_PROFILES = {
+    "TS8001": TS8001_PROFILE,
+    "TS8100": TS8100_PROFILE,
+}
+
+CHIP_ALIASES = {
+    "TS8001": "TS8001",
+    "TS800X": "TS8001",
+    "TS8100": "TS8100",
+    "TS810X": "TS8100",
+}
+
+
+def normalize_chip_name(chip_name: str) -> str:
+    """Normalize product names and J-Link aliases to a supported CLI chip."""
+    normalized = str(chip_name).strip().upper()
+    try:
+        return CHIP_ALIASES[normalized]
+    except KeyError as exc:
+        raise ValueError(
+            f"unsupported chip '{chip_name}'; choose TS8001 or TS8100"
+        ) from exc
+
+
+def get_chip_profile(chip_name: str) -> ChipProfile:
+    """Return the validated J-Link profile for a chip name or alias."""
+    return CHIP_PROFILES[normalize_chip_name(chip_name)]
 
 
 class JLinkManager:
@@ -41,6 +118,7 @@ class JLinkManager:
         self._unlocked = False
         self._flash_erased = False
         self._serial: Optional[str] = None
+        self._profile = TS8001_PROFILE
         JLinkManager._initialized = True
 
     def _require_connected(self) -> pylink.JLink:
@@ -73,14 +151,14 @@ class JLinkManager:
                 f"address and size must be positive and {unit}-byte aligned"
             )
 
-    @staticmethod
-    def _validate_flash_range(address: int, size: int) -> None:
-        flash_end = TS800X_FLASH_BASE + TS800X_FLASH_SIZE
+    def _validate_flash_range(self, address: int, size: int) -> None:
+        flash_end = self._profile.flash_base + self._profile.flash_size
         end = address + size
-        if size <= 0 or address < TS800X_FLASH_BASE or end > flash_end:
+        if size <= 0 or address < self._profile.flash_base or end > flash_end:
             raise ValueError(
-                f"flash range {format_hex(address)}..{format_hex(end)} is outside "
-                f"{format_hex(TS800X_FLASH_BASE)}..{format_hex(flash_end)}"
+                f"{self._profile.name} flash range "
+                f"{format_hex(address)}..{format_hex(end)} is outside "
+                f"{format_hex(self._profile.flash_base)}..{format_hex(flash_end)}"
             )
 
     @staticmethod
@@ -121,13 +199,16 @@ class JLinkManager:
         self,
         serial_number: Optional[str] = None,
         interface: str = TS800X_DEFAULT_INTERFACE,
-        speed: int = TS800X_DEFAULT_SPEED,
+        speed: Optional[int] = None,
+        chip: str = "TS8001",
     ) -> Dict[str, Any]:
-        """Open a probe and attach to the TS800X target."""
+        """Open a probe and attach to the selected TS8XXX J-Link target."""
+        profile = get_chip_profile(chip)
+        speed_khz = profile.default_speed if speed is None else speed
         interface_name = interface.upper().strip()
         if interface_name not in ("SWD", "JTAG"):
             raise ValueError("interface must be SWD or JTAG")
-        if speed < 1 or speed > 50000:
+        if speed_khz < 1 or speed_khz > 50000:
             raise ValueError("speed must be between 1 and 50000 kHz")
 
         selected_serial = serial_number or TS800X_DEFAULT_SERIAL
@@ -148,8 +229,8 @@ class JLinkManager:
 
             interface_value = getattr(pylink.enums.JLinkInterfaces, interface_name)
             jlink.set_tif(interface_value)
-            jlink.set_speed(speed)
-            jlink.connect(TS800X_CHIP_NAME)
+            jlink.set_speed(speed_khz)
+            jlink.connect(profile.jlink_device)
             actual_serial = getattr(jlink, "serial_number", selected_serial)
 
             self._jlink = jlink
@@ -157,13 +238,17 @@ class JLinkManager:
             self._unlocked = False
             self._flash_erased = False
             self._serial = str(actual_serial) if actual_serial is not None else None
+            self._profile = profile
             return {
                 "success": True,
                 "serial_number": self._serial,
                 "interface": interface_name,
-                "speed_khz": speed,
-                "chip": TS800X_CHIP_NAME,
-                "message": "TS800X connected",
+                "speed_khz": speed_khz,
+                "chip": profile.name,
+                "jlink_device": profile.jlink_device,
+                "flash_base": format_hex(profile.flash_base),
+                "flash_size": profile.flash_size,
+                "message": f"{profile.name} connected",
             }
         except Exception as exc:
             try:
@@ -175,6 +260,7 @@ class JLinkManager:
             self._unlocked = False
             self._flash_erased = False
             self._serial = None
+            self._profile = TS8001_PROFILE
             raise TS800XError(ErrorCode.CONNECTION_FAILED, str(exc)) from exc
 
     def disconnect(self) -> Dict[str, Any]:
@@ -191,23 +277,41 @@ class JLinkManager:
             self._unlocked = False
             self._flash_erased = False
             self._serial = None
+            self._profile = TS8001_PROFILE
 
         if close_error:
             return {"success": False, "error": close_error}
         return {"success": True, "message": "JLink disconnected"}
 
     def unlock(self) -> Dict[str, Any]:
-        """Run the TS800X flash-unlock register write."""
+        """Prepare the selected target for Flash operations."""
         jlink = self._require_connected()
-        try:
-            jlink.memory_write32(TS800X_UNLOCK_ADDR, [TS800X_UNLOCK_VALUE])
+        self._flash_erased = False
+        if self._profile.unlock_addr is None:
             self._unlocked = True
-            self._flash_erased = False
             return {
                 "success": True,
-                "address": format_hex(TS800X_UNLOCK_ADDR),
-                "value": format_hex(TS800X_UNLOCK_VALUE),
-                "message": "TS800X unlocked",
+                "required": False,
+                "chip": self._profile.name,
+                "message": (
+                    f"{self._profile.name} uses the J-Link Flash Loader; "
+                    "manual unlock register write is not required"
+                ),
+            }
+
+        try:
+            jlink.memory_write32(
+                self._profile.unlock_addr,
+                [self._profile.unlock_value],
+            )
+            self._unlocked = True
+            return {
+                "success": True,
+                "required": True,
+                "address": format_hex(self._profile.unlock_addr),
+                "value": format_hex(self._profile.unlock_value),
+                "chip": self._profile.name,
+                "message": f"{self._profile.name} unlocked",
             }
         except Exception as exc:
             self._unlocked = False
@@ -227,7 +331,8 @@ class JLinkManager:
             "unlocked": self._unlocked if connected else False,
             "flash_erased": self._flash_erased if connected else False,
             "serial": self._serial if connected else None,
-            "chip": TS800X_CHIP_NAME if connected else None,
+            "chip": self._profile.name if connected else None,
+            "jlink_device": self._profile.jlink_device if connected else None,
         }
 
     def reset(self, reset_type: str = "normal") -> Dict[str, Any]:
@@ -290,34 +395,45 @@ class JLinkManager:
 
     def flash_erase(
         self,
-        start: int = TS800X_FLASH_BASE,
+        start: Optional[int] = None,
         size: Optional[int] = None,
     ) -> Dict[str, Any]:
-        """Erase all or a validated range of TS800X flash."""
+        """Erase the selected chip's entire Flash; partial erase is unsupported."""
+        self._flash_erased = False
+        if start is not None or size is not None:
+            raise ValueError(
+                "J-Link flash policy requires full-chip erase; "
+                "partial/range erase is not supported"
+            )
+
         jlink = self._require_unlocked()
         try:
-            if size is None:
-                if start != TS800X_FLASH_BASE:
-                    raise ValueError("start must equal flash base for a chip erase")
-                jlink.erase()
-                result = {"success": True, "erase_type": "chip"}
-            else:
-                self._validate_flash_range(start, size)
-                jlink.erase_range(start, size)
-                result = {
-                    "success": True,
-                    "erase_type": "range",
-                    "start": format_hex(start),
-                    "size": size,
-                }
+            jlink.erase()
             self._flash_erased = True
-            result["message"] = "Flash erased"
-            return result
-        except ValueError:
-            raise
+            return {
+                "success": True,
+                "erase_type": "chip",
+                "chip": self._profile.name,
+                "message": "Full-chip Flash erase completed",
+            }
         except Exception as exc:
             self._flash_erased = False
             raise TS800XError(ErrorCode.ERASE_FAILED, str(exc)) from exc
+
+    def flash_erase_for_firmware(
+        self,
+        path: str,
+        address: int = TS800X_FLASH_BASE,
+    ) -> Dict[str, Any]:
+        """Validate every image segment, then erase the entire selected chip."""
+        self._flash_erased = False
+        segments = load_firmware_segments(path, address)
+        if not segments:
+            raise ValueError("firmware contains no data segments")
+        for segment_address, data in segments:
+            self._validate_flash_range(segment_address, len(data))
+
+        return self.flash_erase()
 
     def flash_program(self, address: int, data: bytes, verify: bool = True) -> Dict[str, Any]:
         """Program one absolute-address segment and optionally verify it."""
@@ -433,16 +549,26 @@ class JLinkManager:
         }
 
     def rtt_start(self, buffer_index: int = 0) -> Dict[str, Any]:
-        """Start RTT at the TS800X control block."""
+        """Start RTT using the target's fixed or J-Link auto-detected control block."""
         if buffer_index < 0:
             raise ValueError("buffer_index must be non-negative")
         jlink = self._require_connected()
         try:
-            jlink.rtt_start(TS800X_RTT_CB_ADDR)
+            block_address = self._profile.rtt_cb_addr
+            jlink.rtt_start(block_address)
+            if block_address is None:
+                return {
+                    "success": True,
+                    "mode": "auto",
+                    "chip": self._profile.name,
+                    "message": "RTT control block auto-detected by J-Link",
+                }
             return {
                 "success": True,
-                "cb_addr": format_hex(TS800X_RTT_CB_ADDR),
-                "up_buffer": format_hex(TS800X_RTT_UP_BUFFER),
+                "mode": "fixed",
+                "cb_addr": format_hex(block_address),
+                "up_buffer": format_hex(self._profile.rtt_up_buffer),
+                "chip": self._profile.name,
                 "message": "RTT started",
             }
         except Exception as exc:

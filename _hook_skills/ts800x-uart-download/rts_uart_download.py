@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """
 TS800X UART RTS 自动烧录工具
 
@@ -12,7 +12,7 @@ TS800X UART RTS 自动烧录工具
 
 用法:
   python rts_uart_download.py --list
-  python rts_uart_download.py --firmware firmware.hex --port COM15 --erase
+  python rts_uart_download.py --firmware firmware.hex --chip TS8001 --port COM15 --erase
   python rts_uart_download.py --port COM15 --sync-only -V
 """
 
@@ -235,7 +235,7 @@ def main():
         epilog='''
 示例:
   python rts_uart_download.py --list
-  python rts_uart_download.py --firmware firmware.hex --port COM15 --erase
+  python rts_uart_download.py --firmware firmware.hex --chip TS8001 --port COM15 --erase
   python rts_uart_download.py --port COM15 --sync-only -V
         ''',
     )
@@ -262,16 +262,18 @@ def main():
     parser.add_argument('--sync-only', action='store_true',
                         help='只验证 ROM SYNC，不擦除、不下载')
     parser.add_argument('--erase', action='store_true',
-                        help='下载前擦除芯片')
+                        help='下载前整片擦除；实际固件写入必需')
+    parser.add_argument('--chip', choices=('TS8001', 'TS8100'), default=None,
+                        help='目标芯片型号；实际写入时必填，SYNC-only 可省略')
     parser.add_argument('--erase-blocks', type=int,
-                        default=ud.DEFAULT_ERASE_BLOCKS, metavar='N',
-                        help=f'擦除块数 (默认: {ud.DEFAULT_ERASE_BLOCKS}, 每块 4KB)')
+                        default=None, metavar='N',
+                        help='擦除块数；使用 --erase 时必须覆盖整片 Flash（每块 4KB）')
     parser.add_argument('--address', type=lambda value: int(value, 0),
                         default=ud.BLDR_FLASH_BASE, metavar='ADDR',
                         help='BIN 烧录地址（默认: 0x10000000；HEX 使用文件内地址）')
     parser.add_argument('--flash-size', type=lambda value: int(value, 0),
-                        default=0x40000, metavar='BYTES',
-                        help='Flash 容量，用于地址范围校验（默认: 0x40000）')
+                        default=None, metavar='BYTES',
+                        help='Flash 容量；默认按 --chip 选择 TS8001/TS8100 配置，可显式覆盖')
     parser.add_argument('--allow-boot-no-response', action='store_true',
                         help='兼容旧 Bootloader：BOOT 无响应时仍继续，但结果未确认')
 
@@ -309,10 +311,24 @@ def main():
         parser.error("--sync-timeout 至少 1000 ms")
     if args.retries < 0 or args.retries > 10:
         parser.error("--retries 范围: 0-10")
-    if args.flash_size <= 0:
-        parser.error("--flash-size 必须大于 0")
-    if args.erase_blocks <= 0 or args.erase_blocks * 4096 > args.flash_size:
-        parser.error("--erase-blocks 必须在 Flash 容量范围内")
+    if args.sync_only:
+        args.flash_size = args.flash_size or 0
+        args.erase_blocks = args.erase_blocks or 0
+    else:
+        if not args.chip:
+            parser.error("固件写入必须显式指定 --chip TS8001 或 --chip TS8100")
+        if not args.erase:
+            parser.error("UART 固件写入必须使用 --erase 执行整片擦除")
+        try:
+            args.flash_size = args.flash_size or ud.get_chip_flash_size(args.chip)
+            full_chip_blocks = ud.get_chip_erase_blocks(args.flash_size)
+        except ValueError as exc:
+            parser.error(str(exc))
+        args.erase_blocks = args.erase_blocks if args.erase_blocks is not None else full_chip_blocks
+        if args.erase_blocks <= 0 or args.erase_blocks * ud.FLASH_SECTOR_SIZE > args.flash_size:
+            parser.error("--erase-blocks 必须在 Flash 容量范围内")
+        if args.erase and args.erase_blocks != full_chip_blocks:
+            parser.error("--erase 必须覆盖整片 Flash；--erase-blocks 必须等于完整芯片块数")
 
     # 加载固件
     bin_data = b''

@@ -8,7 +8,12 @@ import time
 from typing import Any, Callable
 
 from .exceptions import TS800XError
-from .jlink_manager import TS800X_FLASH_BASE, JLinkManager, jlink_manager
+from .jlink_manager import (
+    TS800X_FLASH_BASE,
+    JLinkManager,
+    jlink_manager,
+    normalize_chip_name,
+)
 
 
 Result = dict[str, Any]
@@ -34,7 +39,12 @@ def _connect(args: argparse.Namespace, manager: JLinkManager, steps: list[Result
     _append_step(
         steps,
         "connect",
-        manager.connect(args.serial_number, args.interface, args.speed),
+        manager.connect(
+            args.serial_number,
+            args.interface,
+            getattr(args, "speed", None),
+            getattr(args, "chip", "TS8001"),
+        ),
     )
 
 
@@ -48,11 +58,20 @@ def _disconnect(manager: JLinkManager, steps: list[Result]) -> None:
 def run_flash(args: argparse.Namespace, manager: JLinkManager = jlink_manager) -> Result:
     """Connect, unlock, erase, program with verify, reset, and disconnect."""
     steps: list[Result] = []
-    report: Result = {"success": False, "operation": "flash", "steps": steps}
+    report: Result = {
+        "success": False,
+        "operation": "flash",
+        "chip": getattr(args, "chip", "TS8001"),
+        "steps": steps,
+    }
     try:
         _connect(args, manager, steps)
         _append_step(steps, "unlock", manager.unlock())
-        _append_step(steps, "erase", manager.flash_erase())
+        _append_step(
+            steps,
+            "erase",
+            manager.flash_erase_for_firmware(args.firmware, args.address),
+        )
         program = _append_step(
             steps,
             "program",
@@ -156,10 +175,29 @@ def _positive_int(value: str) -> int:
     return number
 
 
+def _chip_argument(value: str) -> str:
+    try:
+        return normalize_chip_name(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
 def _connection_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--chip",
+        type=_chip_argument,
+        choices=("TS8001", "TS8100"),
+        default="TS8001",
+        help="Target chip (TS800X/TS810X are accepted aliases)",
+    )
     parser.add_argument("--serial-number")
     parser.add_argument("--interface", choices=("SWD", "JTAG"), default="SWD")
-    parser.add_argument("--speed", type=_positive_int, default=1000)
+    parser.add_argument(
+        "--speed",
+        type=_positive_int,
+        default=None,
+        help="SWD/JTAG speed in kHz (default depends on chip)",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:

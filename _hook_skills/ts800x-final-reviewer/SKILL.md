@@ -9,18 +9,23 @@ description: TS800X 交付前独立终审。审查完整 diff、构建/依赖/�
 
 ## 必需输入
 
-按 WORKFLOW.md，仅正式交付或明确要求终审时启动；日常 L1 不强制执行。
-
-- 先读取本插件根 RULES/CODING_STANDARD.md 与 RULES/REVIEW_CHECKLIST.md；
 - 用户需求与验收标准；
 - 完整 `git diff`、状态和改动文件；
 - 最终 build 0/0、Keil 汇总、HEX/BIN 时间/大小/hash；
 - dependency report 与静态分析局限；
-- code-quality 结果、APP 扫描原始 JSON、R01-R29 自检及 R24 人工复核；
+- code-quality 结果和 R01-R29 自检；
 - 模块测试、日志、硬件 PASS/PENDING 状态；
-- 架构/模块 Spec、已知问题和回滚方案。
+- 与实际变更相关的架构/模块设计、已知问题和回滚方案；L1 不强制新建完整架构文档。
+- 当前芯片、SDK、工具链、固件及测试设备/条件绑定证据；历史模块记录仅作参考，当前交付范围必须覆盖相关回归，不能用旧 PASS 替代。
 
 缺少任一关键输入时结论是 BLOCKED，不得 PASS。
+
+## 证据复核，不机械重跑
+
+- 终审独立核对证据是否绑定当前 diff、芯片/SDK、工具链、固件 hash、设备身份及测试条件。
+- 绑定完整、未过期且覆盖当前变更的构建/依赖/质量/测试证据可以复用；终审不为了“再跑一次”而重复执行相同检查。
+- 发现源码、配置、SDK、工具链、HEX/BIN/OTA 产物、测试设备或测试条件变化时，只对受影响证据重新验证；正式交付仍须按 `WORKFLOW.md` 执行最终 Rebuild。
+- 缺少证据、证据不可解析、hash 不一致或覆盖范围不足时，结论为 BLOCKED，并明确指出需要补做的检查。
 
 ## 两层审查
 
@@ -31,18 +36,14 @@ description: TS800X 交付前独立终审。审查完整 diff、构建/依赖/�
 
 ### TS800X 层
 
-1. APP/SDK 分离、真实 SDK API 和 R25 移植差异。
-2. ISR 最小化、无阻塞/LOG/Flash，主循环状态机可推进。
+1. 应用代码与目标 SDK 的边界、真实 SDK API 和 R25 移植差异；路径按实际工程确定。
+2. ISR 精简、无阻塞及 Flash 擦写，日志按需并评估实时性，实际调度可推进。
 3. 静态内存、栈/Flash 边界、LOG ASCII、低功耗恢复。
 4. `.uvprojx`/linker/产物一致性、写入地址范围和 verify/完整性证据。
 5. BLE/2.4G/Flash/OTA/UART 协议帧、长度、checksum、超时和失败语义。
-6. R27：启用 BLE 的工程必须有 BBTIME 存活检测——主循环调用（非 ISR）、在
-   `tsBle_Init()` 之后、阈值与复位地址已宏化、复位前等待有界；缺失即 P1。
-7. R28：本次编译 RAM 占用（`RW-data + ZI-data`）已记录；超过 16K 而
-   `TS_RAM_SAVE_24K` 未在 `cfg_def_app.h` 启用即 P1（休眠后高地址数据丢失）。
-8. R29：Target `<Optim>` = 1（-O1），无按文件优化等级覆盖；
-   ISR/主循环共享变量为 `volatile`；`.dep` 实测 `-O` 标志与配置一致。
-   等级错误或配置漂移即 P0/P1（可能导致周期任务停摆或时序异常）。
+6. R27：仅 SDK 1.x BLE 工程强制 BBTIME 存活检测，核实运行条件、初始化后主循环、复位方式、等待上限与测试证据；SDK 2.0 或无 BLE 不适用。
+7. R28：实际 RAM 用量、linker/map 分布及保留配置，禁止将旧 16K/24K 机制套用其他目标。
+8. R29：SDK 1.x 强制 -O1 无单文件覆盖；SDK 2.0 无固定等级，参考范例；共享变量 volatile/原子性/同步通用，改配置后核对 Rebuild 实际参数。R20 GPIO2 禁 PWM 仅 TS8100；R22 仅 SDK 1.x；R23 按目标 SDK 核对分页及对齐。
 9. 跨模块所有权、调用周期、全局状态和初始化顺序。
 10. 测试与需求逐项映射，硬件证据不被静态检查替代。
 
@@ -64,7 +65,6 @@ P0/P1 必须阻断；P2 是否阻断要结合验收标准并明确理由。PENDI
 - 已核验证据及命令；
 - 未验证项和残余风险；
 - 需求覆盖矩阵；
-- rules：R01-R29 每条单独记录 rule_id、status（PASS/FAIL/N/A/NOT_CHECKED）、evidence、file_line、method、exception；缺关键证据为 BLOCKED，不得把自动扫描未命中当成合规；
 - 下一步。
 
 保存为 `context/handoffs/<scope>/review_result.json`，重新解析后更新 `PROGRESS.md`。

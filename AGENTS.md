@@ -1,43 +1,51 @@
-# TS800X workflow instructions for DSH
+# TS8XXX workflow instructions for DeepSeek Harness
 
-This standalone DSH bundle is authoritative; do not copy obsolete workflow files into it.
+This standalone DSH plugin is the authoritative workflow package for its installed session. Do not silently fall back to an older workflow checkout or edit installed global Skill copies as source files.
 
-> First-time agents should read `README.md` (installation and entry).
+> First read `README.md` for installation, then follow the canonical files below.
 
 ## Canonical sources
 
-- Skill inventory and hook mapping: `workflow.manifest.json`
-- Full process: `WORKFLOW.md`
-- Coding rules: `RULES/CODING_STANDARD.md` (R01-R29)
-- Final review: `RULES/REVIEW_CHECKLIST.md`
-- DSH preset: `cordis.patch.yml`
-
-When instructions conflict, the files above win in that order. Host-specific files only adapt discovery and invocation.
+1. `workflow.manifest.json`: skill inventory, hooks and execution-level metadata.
+2. `WORKFLOW.md`: task routing, development loops, evidence and delivery process.
+3. `RULES/CODING_STANDARD.md`: authoritative R01-R29 coding rules and applicability matrix.
+4. `RULES/REVIEW_CHECKLIST.md`: final review checklist.
+5. `cordis.patch.yml`: DSH preset and host composition.
 
 ## Entry and execution
 
-- Start coordinated work with ts800x-workflow, then requirements and architect skills.
-- Execute shipped skill scripts directly; use WORKFLOW.md for L1/L2/L3 routing.
-- Compile with `_hook_skills/ts800x-build/build.ps1` and require 0 errors, 0 warnings, plus fresh non-empty artifacts.
-- Flash and RTT use `_hook_skills/ts800x-flash`: the skill defines the shared write/verify policy and ships the single JLink CLI implementation (`run_cli.ps1`); there is no MCP server and no second flashing implementation.
-- UART flashing and BLE OTA remain separate skills. `ts800x-uart-download` covers both
-  unattended RTS-reset flashing (`rts_uart_download.py`) and manual RESET flows
-  (`uart_download.py --wait-reset`).
+- Start with `ts800x-workflow`; load the relevant Skill's complete `SKILL.md` and verify its real script paths and parameters before using tools.
+- For requirements or architecture work, use `ts800x-requirements-analyst` and `ts800x-architect`; for implementation use the relevant module Skill.
+- Build with `_hook_skills/ts800x-build/build.ps1`. Require 0 errors, 0 warnings and fresh, non-empty output artifacts.
+- J-Link/SWD and RTT use `ts800x-flash`; UART uses `ts800x-uart-download`; BLE OTA uses `ts800x-ble-ota`. Do not invent tool arguments, addresses, device identities or flash layouts.
+- UART supports RTS hardware-reset automatic flashing and manual RESET entry to ROM Bootloader. The removed A0/A1 + Magic Key software-reset/BREAK parser path must not be reintroduced.
+- Flash authorization: when the user explicitly asks to debug and that workflow requires downloading firmware again, or explicitly asks to flash, full-chip erase is included in that authorization; do not ask for erase approval again. This applies to J-Link, UART RTS and manual RESET. Read-only probes and --sync-only must not erase; BLE OTA keeps its independent strategy. Verify the chip, image, address range and target before writing.
+- PPK2 is optional. Use its power-control functions only when the PPK2 wiring and DUT power source are confirmed and the user authorizes the action.
+- A successful build or flash verify is not proof of hardware behavior. Never claim hardware success without corresponding device evidence.
 
-## Always-on rules
+## Chip and SDK applicability
 
-1. Existing projects require a Code Map before maintenance analysis.
-2. Before writing a driver, inspect `ts800x_sdk/prebuilt_modules/` and SDK examples.
-3. Application code stays under `APP/`; `ts800x_sdk/` is read-only.
-4. No blocking delay, dynamic allocation, ISR logging, ISR Flash writes, or non-ASCII firmware LOG text.
-5. Development flashing is allowed after a successful build and never requires a pre-flash Gate. Module completion still requires `ts800x-code-quality`, a second 0/0 build, dependency analysis, and flash/log/hardware verification, or `[待硬件验证]` when hardware is unavailable.
-6. L1 permits fast iteration; L2 requires app audit, quality, rebuild, dependency and regression evidence; L3 requires independent final review and R01-R29 evidence before customer delivery.
-7. Never claim hardware success without hardware evidence.
-8. Persist state in the target project's `PROGRESS.md` and `context/`; use `context/handoffs/` for all agents.
-9. Use a branch by default. Direct work on `master` requires explicit user authorization for that project.
-10. If the user says stop, pause immediately and report the current checklist.
-11. Every BLE-enabled application must include the BBTIME liveness check from R27 (main-loop poll after `tsBle_Init()`, never in an ISR, macros for threshold/reset, bounded pre-reset wait). A BLE module without it is not complete.
-12. After every build, check RAM usage (`RW-data + ZI-data` from the Keil `Program Size` line). When it exceeds 16K (`0x4000`, past `0x20004000`), `#define TS_RAM_SAVE_24K` must be enabled in `APP/include/cfg_def_app.h`; the system keeps only the first 16K across sleep by default, so the overflow loses data and the device misbehaves after wake. Record the RAM figure as build evidence.
-13. Every project (SDK 1.5 / 1.5.1 / 1.6) builds at **-O1**: Target `<Optim>` = `1` with no per-file optimization overrides, and every ISR/main-loop shared flag is `volatile`. After changing an optimization setting, rebuild fully and verify the `-O` flags in the regenerated `.dep` files. A wrong level or a config/actual drift silently stalls periodic tasks.
+Identify the actual chip, exact SDK version, toolchain and board configuration before applying version-specific rules. Do not treat one SDK generation's behavior as universal.
 
-DSH discovers bundled skills through cordis.patch.yml. Do not edit installed global skill copies as authoritative sources.
+- R20: the GPIO2 PWM prohibition applies only to TS8100; do not apply it to TS8001.
+- R22: the unified multi-rate timebase requirement applies to SDK 1.x. SDK 2.0 follows its actual architecture.
+- R27: BBTIME liveness detection is mandatory only for BLE-enabled SDK 1.x applications. Do not transplant the old mechanism into SDK 2.0 without evidence.
+- R28: record actual RAM use and verify linker/map placement, retained regions and sleep configuration. Do not assume a universal 16K/24K boundary or enable a retention macro without checking the target.
+- R29: SDK 1.x requires -O1 without per-file optimization overrides. SDK 2.0 has no universal fixed optimization level. Shared-variable visibility and concurrency safety apply to all versions; after optimization changes, Rebuild and inspect actual compiler flags.
+
+Apply R12-R16 as written: ISR logging may be added when needed for debugging after timing review; ISR work and hardware waits must be bounded; ISR code must not perform Flash erase/write or unbounded blocking; application memory must have explicit bounds and ownership. Device LOG strings use printable ASCII.
+
+## L1 / L2 / L3
+
+- L1 — daily development: make the smallest justified change, run targeted risk checks and build 0/0; flash/OTA only when authorized and stop at the user's requested endpoint.
+- L2 — module completion: add APP/static/code-quality checks, a second 0/0 Rebuild, dependency analysis and functional regression evidence.
+- L3 — formal delivery: perform the full applicable R01-R29 review, fresh Rebuild, dependency/regression evidence and independent `ts800x-final-reviewer` review.
+
+High-risk protocol, ISR, Flash, sleep-state, shared-state or public-interface changes require targeted checks regardless of level. Do not run automatic multi-round test/fix/flash loops unless the user explicitly authorizes that workflow. Do not repeat confirmed decisions or claim a check passed if it was not run.
+
+## Repository and customer-data safety
+
+- Keep the target SDK read-only; inspect its actual headers, examples and integrated modules before implementing drivers.
+- Keep customer firmware, source code, logs, credentials and project-specific files out of this public plugin repository.
+- Persist project state and handoffs in the target project, not in this plugin package or chat memory.
+- Use a feature branch by default. Commit, push and publish only within the user's explicit authorization and report the exact evidence and resulting revision.

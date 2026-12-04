@@ -1,6 +1,6 @@
 ---
 name: ts800x-log-system
-description: TS800X RTT/UART 日志捕获与严格分析。用于烧录后验证、RTT、串口日志、无输出、乱码和 APP_CFG_LOG_TYPE 排查；日志证据是模块硬件验证的一部分。
+description: TS800X RTT/UART 日志采集与分析。根据目标芯片/SDK、工程配置和实际接线选择通道；日志读取是只读操作，不自动授权修改或烧录。
 ---
 
 # TS800X 日志捕获与验证
@@ -17,7 +17,7 @@ RTT 与 UART 是互斥构建配置。先读取目标项目 `cfg_def_app.h` 的
 
 ## RTT
 
-JLink CLI 的默认 RTT Control Block 是 `0x20005F00`；先用目标 map/SDK 确认，必要时覆盖。
+当前 JLinkManager 仅 TS8001 profile 配置了 RTT Control Block 默认地址 `0x20005F00`；TS8100 profile 未配置 RTT 默认地址，当前 CLI 也没有通用地址覆盖参数。不得将该地址用于 TS8100 或其他 SDK 组合；未完成目标 map/SDK 核实及工具适配前，明确报告 RTT 路径不可用，不得声称已捕获。
 通过 `ts800x-flash` 技能的有界捕获命令执行：
 
 ```powershell
