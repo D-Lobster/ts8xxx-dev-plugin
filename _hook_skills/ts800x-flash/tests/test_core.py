@@ -206,9 +206,18 @@ class TestFlashStateMachine:
         with pytest.raises(ValueError, match="outside"):
             manager.flash_program(TS800X_FLASH_BASE - 1, b"\x01")
 
-    def test_ts8100_uses_full_chip_erase_before_programming(self, tmp_path):
-        manager = make_manager("TS8100")
-        firmware = tmp_path / "application.hex"
+    @pytest.mark.parametrize(
+        ("chip", "flash_base"),
+        [
+            ("TS8001", TS800X_FLASH_BASE),
+            ("TS8100", TS810X_FLASH_BASE),
+        ],
+    )
+    def test_jlink_uses_full_chip_erase_before_programming(
+        self, tmp_path, chip, flash_base
+    ):
+        manager = make_manager(chip)
+        firmware = tmp_path / f"{chip.lower()}_application.hex"
         firmware.write_text(
             "\n".join(
                 [
@@ -221,30 +230,45 @@ class TestFlashStateMachine:
         )
 
         manager.unlock()
-        assert manager._jlink.unlock_writes == []
-        erase = manager.flash_erase_for_firmware(
-            str(firmware),
-            TS810X_FLASH_BASE,
-        )
+        if chip == "TS8100":
+            assert manager._jlink.unlock_writes == []
+        else:
+            assert manager._jlink.unlock_writes == [(0x40020100, [0x00000202])]
+
+        erase = manager.flash_erase_for_firmware(str(firmware), flash_base)
 
         assert erase["erase_type"] == "chip"
-        assert erase["chip"] == "TS8100"
+        assert erase["chip"] == chip
         assert manager._jlink.erased is True
         assert manager._jlink.erase_ranges == []
 
-        programmed = manager.flash_file(str(firmware), TS810X_FLASH_BASE)
+        programmed = manager.flash_file(str(firmware), flash_base)
         assert programmed["success"] is True
         assert programmed["verify"] == "PASS"
 
-    def test_ts8100_chip_erase_is_allowed_after_unlock(self):
-        manager = make_manager("TS8100")
+    @pytest.mark.parametrize("chip", ["TS8001", "TS8100"])
+    def test_jlink_partial_range_erase_is_rejected(self, chip):
+        manager = make_manager(chip)
+        manager.unlock()
+
+        with pytest.raises(ValueError, match="full-chip erase"):
+            manager.flash_erase(start=manager._profile.flash_base, size=0x1000)
+
+        assert manager._jlink.erased is False
+        assert manager._jlink.erase_ranges == []
+
+    @pytest.mark.parametrize("chip", ["TS8001", "TS8100"])
+    def test_jlink_chip_erase_is_allowed_after_unlock(self, chip):
+        manager = make_manager(chip)
         manager.unlock()
 
         result = manager.flash_erase()
 
         assert result["success"] is True
         assert result["erase_type"] == "chip"
+        assert result["chip"] == chip
         assert manager._jlink.erased is True
+        assert manager._jlink.erase_ranges == []
 
     def test_ts8100_flash_range_uses_512k_limit(self):
         manager = make_manager("TS8100")
@@ -286,7 +310,8 @@ class TestHardwareConstants:
         assert profile.flash_base == TS810X_FLASH_BASE == 0x10000000
         assert profile.flash_size == TS810X_FLASH_SIZE == 0x80000
         assert profile.default_speed == TS810X_DEFAULT_SPEED == 4000
-        assert profile.sector_size == 0x1000
+        assert not hasattr(profile, "erase_mode")
+        assert not hasattr(profile, "sector_size")
         assert profile.unlock_addr is None
         assert profile.rtt_cb_addr is None
 

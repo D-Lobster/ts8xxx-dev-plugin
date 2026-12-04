@@ -10,6 +10,8 @@ description: TS8001/TS8100 ROM bootloader UART download via RTS hardware reset o
 
 默认有线方式仍是 `ts800x-flash`（JLink）；只有用户明确要求串口时才使用本 Skill。
 
+**调试烧录授权规则：用户明确要求调试且本次流程需要重新下载固件，或明确要求固件烧录时，默认整片擦除已包含在本次烧录授权内，不得在 RTS SYNC 成功后再次询问擦除授权。** TS8001 / TS8100 按芯片配置擦除完整 Flash；RTS 自动复位和手动 RESET 使用相同规则。只有 `--sync-only` 只探测时不擦除；BLE OTA 不适用本规则。
+
 ## 两种模式选择
 
 | 模式 | 进入 bootloader 手段 | 是否需要人工 | 脚本 | 适用场景 |

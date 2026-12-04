@@ -2,7 +2,7 @@
 
 import os
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import pylink
 
@@ -20,7 +20,6 @@ TS800X_UNLOCK_VALUE = 0x00000202
 TS800X_RTT_CB_ADDR = 0x20005F00
 TS800X_RTT_UP_BUFFER = 0x20002988
 TS800X_CHIP_NAME = "TS800X"
-TS800X_FLASH_SECTOR_SIZE = 0x1000
 
 TS810X_FLASH_BASE = 0x10000000
 TS810X_FLASH_SIZE = int(
@@ -29,7 +28,6 @@ TS810X_FLASH_SIZE = int(
 )
 TS810X_DEFAULT_SPEED = 4000
 TS810X_CHIP_NAME = "TS810X"
-TS810X_FLASH_SECTOR_SIZE = 0x1000
 
 
 @dataclass(frozen=True)
@@ -43,8 +41,6 @@ class ChipProfile:
     default_speed: int
     unlock_addr: Optional[int]
     unlock_value: Optional[int]
-    sector_size: int
-    erase_mode: str
     rtt_cb_addr: Optional[int]
     rtt_up_buffer: Optional[int]
 
@@ -57,8 +53,6 @@ TS8001_PROFILE = ChipProfile(
     default_speed=TS800X_DEFAULT_SPEED,
     unlock_addr=TS800X_UNLOCK_ADDR,
     unlock_value=TS800X_UNLOCK_VALUE,
-    sector_size=TS800X_FLASH_SECTOR_SIZE,
-    erase_mode="chip",
     rtt_cb_addr=TS800X_RTT_CB_ADDR,
     rtt_up_buffer=TS800X_RTT_UP_BUFFER,
 )
@@ -71,8 +65,6 @@ TS8100_PROFILE = ChipProfile(
     default_speed=TS810X_DEFAULT_SPEED,
     unlock_addr=None,
     unlock_value=None,
-    sector_size=TS810X_FLASH_SECTOR_SIZE,
-    erase_mode="chip",
     rtt_cb_addr=None,
     rtt_up_buffer=None,
 )
@@ -406,43 +398,24 @@ class JLinkManager:
         start: Optional[int] = None,
         size: Optional[int] = None,
     ) -> Dict[str, Any]:
-        """Erase the selected chip's full Flash or one explicit, validated range."""
-        jlink = self._require_unlocked()
+        """Erase the selected chip's entire Flash; partial erase is unsupported."""
         self._flash_erased = False
+        if start is not None or size is not None:
+            raise ValueError(
+                "J-Link flash policy requires full-chip erase; "
+                "partial/range erase is not supported"
+            )
+
+        jlink = self._require_unlocked()
         try:
-            if start is None and size is None:
-                if self._profile.erase_mode != "chip":
-                    raise ValueError(
-                        f"{self._profile.name} requires firmware-aware sector erase; "
-                        "use flash_erase_for_firmware"
-                    )
-                jlink.erase()
-                result = {"success": True, "erase_type": "chip"}
-            else:
-                if start is None or size is None:
-                    raise ValueError("start and size must be provided together")
-                self._validate_flash_range(start, size)
-                if self._profile.erase_mode == "ranges":
-                    sector_size = self._profile.sector_size
-                    if start % sector_size or size % sector_size:
-                        raise ValueError(
-                            f"{self._profile.name} erase ranges must align to "
-                            f"{format_hex(sector_size)}-byte sectors"
-                        )
-                jlink.erase_range(start, size)
-                result = {
-                    "success": True,
-                    "erase_type": "range",
-                    "start": format_hex(start),
-                    "size": size,
-                }
+            jlink.erase()
             self._flash_erased = True
-            result["chip"] = self._profile.name
-            result["message"] = "Flash erased"
-            return result
-        except ValueError:
-            self._flash_erased = False
-            raise
+            return {
+                "success": True,
+                "erase_type": "chip",
+                "chip": self._profile.name,
+                "message": "Full-chip Flash erase completed",
+            }
         except Exception as exc:
             self._flash_erased = False
             raise TS800XError(ErrorCode.ERASE_FAILED, str(exc)) from exc
@@ -452,7 +425,7 @@ class JLinkManager:
         path: str,
         address: int = TS800X_FLASH_BASE,
     ) -> Dict[str, Any]:
-        """Validate the image and perform the selected chip's full-chip erase."""
+        """Validate every image segment, then erase the entire selected chip."""
         self._flash_erased = False
         segments = load_firmware_segments(path, address)
         if not segments:
@@ -460,50 +433,7 @@ class JLinkManager:
         for segment_address, data in segments:
             self._validate_flash_range(segment_address, len(data))
 
-        if self._profile.erase_mode == "chip":
-            return self.flash_erase()
-
-        sector_size = self._profile.sector_size
-        ranges: List[Tuple[int, int]] = []
-        for segment_address, data in sorted(segments, key=lambda item: item[0]):
-            start = (segment_address // sector_size) * sector_size
-            end = (
-                (segment_address + len(data) + sector_size - 1)
-                // sector_size
-            ) * sector_size
-            if ranges and start <= ranges[-1][1]:
-                previous_start, previous_end = ranges[-1]
-                ranges[-1] = (previous_start, max(previous_end, end))
-            else:
-                ranges.append((start, end))
-
-        for start, end in ranges:
-            self._validate_flash_range(start, end - start)
-
-        jlink = self._require_unlocked()
-        erased_ranges = []
-        try:
-            for start, end in ranges:
-                size = end - start
-                jlink.erase_range(start, size)
-                erased_ranges.append(
-                    {"start": format_hex(start), "size": size}
-                )
-            self._flash_erased = True
-            return {
-                "success": True,
-                "chip": self._profile.name,
-                "erase_type": "firmware_sectors",
-                "sector_size": sector_size,
-                "range_count": len(erased_ranges),
-                "ranges": erased_ranges,
-                "message": (
-                    "Firmware sectors erased; sectors outside the image were preserved"
-                ),
-            }
-        except Exception as exc:
-            self._flash_erased = False
-            raise TS800XError(ErrorCode.ERASE_FAILED, str(exc)) from exc
+        return self.flash_erase()
 
     def flash_program(self, address: int, data: bytes, verify: bool = True) -> Dict[str, Any]:
         """Program one absolute-address segment and optionally verify it."""

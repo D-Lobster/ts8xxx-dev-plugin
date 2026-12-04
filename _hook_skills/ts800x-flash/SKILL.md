@@ -24,7 +24,9 @@ powershell -NoProfile -File "<skill-dir>\run_cli.ps1" rtt --chip TS8100 --durati
 - `--chip` 选择目标：`TS8001`（默认）或 `TS8100`；兼容别名 `TS800X` / `TS810X`。
 - TS8001：J-Link Target=`TS800X`，默认 SWD 1000 kHz，Flash `0x10000000 + 0x40000`，执行原有解锁寄存器流程。
 - TS8100：J-Link Target=`TS810X`，默认 SWD 4000 kHz，Flash `0x10000000 + 0x80000`，由 J-Link Flash Loader 处理，不执行 TS8001 解锁寄存器写入。
-- 两款芯片统一执行 **整片擦除（Chip Erase）**，随后写入固件并回读 Verify；不使用按固件段计算的局部扇区擦除。
+- **强制规则：凡是通过有线调试通道执行固件烧录，TS8001 / TS8100 一律先执行整片擦除（Chip Erase）**；J-Link、UART RTS、UART 手动 RESET 均遵守此规则，再写入固件并校验。
+- 禁止 Sector Erase、Range Erase、只擦除镜像覆盖区域、按 HEX 段局部擦除，以及整片擦除失败后回退局部擦除。不得根据固件大小、FOTA 布局或客户要求自动切换为局部擦除。
+- 底层 `JLinkManager.flash_erase()` 拒绝任何显式 `start/size` 范围参数；`flash_erase_for_firmware()` 只负责校验镜像地址范围，随后必须调用 J-Link `erase()` 整片擦除。
 - 探针序列号不写死；多探针环境先 `list` 并明确选择，或设置 `TS800X_JLINK_SERIAL`。
 - 环境变量：`TS800X_FLASH_SIZE`（TS8001 默认 `0x40000`）、`TS8100_FLASH_SIZE`（TS8100 默认 `0x80000`）、`TS810X_FLASH_SIZE`（兼容别名）。
 
@@ -51,7 +53,7 @@ powershell -NoProfile -File "<skill-dir>\run_cli.ps1" rtt --chip TS8100 --durati
 - 默认禁止 `verify=false`；verify mismatch 是失败。
 - BIN 基址由调用方明确提供；Intel HEX 使用文件真实段地址并严格校验。
 - TS8001 Flash 范围：基址 `0x10000000`，默认容量 `0x40000`；TS8100：基址 `0x10000000`，默认容量 `0x80000`。HEX 使用文件绝对地址，BIN 基址由调用方明确提供。
-- **整片擦除会清除目标芯片全部 Flash 内容**，包括 Bootloader、配置区和应用区；确认固件镜像包含本次需要恢复的全部内容后再烧录。
+- **整片擦除会清除目标芯片全部 Flash 内容**，包括 Bootloader、配置区和应用区。用户明确要求调试且本次流程需要重新下载固件，或明确要求固件烧录时，整片擦除属于已授权的标准步骤，不得重复询问；执行前仍须核对芯片型号、固件文件、地址范围和目标设备。若用户明确要求保留 Flash 数据或执行非标准擦除操作，才暂停确认。
 - TS8001 RTT 使用固定 Control Block `0x20005F00` / Up Buffer `0x20002988`；TS8100 使用 J-Link Script 配置的 RTT 搜索范围自动发现，不复用 TS8001 固定地址。
 
 ## 可选 PPK2 供电准备
