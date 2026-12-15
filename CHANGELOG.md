@@ -2,6 +2,12 @@
 
 版本号与本插件 `workflow.manifest.json` 的 `workflow_version` 保持一致。
 
+## v2.2.7
+
+- Clarify that all 27 bundled Skills can be discovered and used directly in a standard DSH session; selecting the dedicated 「TS8XXX 系列开发」Agent Preset is no longer required.
+- Retain the dedicated Agent Preset as an optional workflow entry point for users who prefer it.
+- Correct both plugin-manager and ZIP installation instructions to recommend standard mode by default.
+
 ## v2.2.6
 
 新增 TS-LINK Pro 独立开发技能：

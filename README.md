@@ -4,6 +4,8 @@
 
 **当前支持范围：TS8001 / TS8100，SDK 1.x / 2.0.x。** 规则按实际芯片、SDK 版本和板级配置选择，不把 SDK 1.x 专属规则套用到 SDK 2.0。
 
+**使用方式：安装后直接在 DSH 标准模式中使用即可，无需选择或切换到「TS8XXX 系列开发」Agent Preset。** 插件中的 27 个 Skill 可通过技能目录自动发现并按任务调用；专用 Preset 仅作为可选的工作流入口保留。
+
 - 版本：`VERSION`（与 `workflow.manifest.json` 的 `workflow_version` 一致）
 - 许可：MIT
 - 运行环境：Windows + DeepSeek Harness；ZIP 安装路线需要 PowerShell 5.1+
@@ -31,7 +33,7 @@
 dsh plugin --profile desktop add github:D-Lobster/ts8xxx-dev-plugin
 ```
 
-安装后按 DSH 提示刷新/重启宿主，新建会话时选择「TS8XXX 系列开发」。
+安装后按 DSH 提示刷新/重启宿主，直接新建标准模式会话即可使用插件 Skill，无需选择「TS8XXX 系列开发」Agent Preset。
 
 ### 方式二：插件市场
 
@@ -46,7 +48,7 @@ dsh plugin --profile desktop add github:D-Lobster/ts8xxx-dev-plugin
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-3. 刷新/重启 DSH，新建会话并选择「TS8XXX 系列开发」。
+3. 刷新/重启 DSH，直接新建标准模式会话即可使用插件 Skill，无需选择「TS8XXX 系列开发」Agent Preset。
 
 常用命令：
 
