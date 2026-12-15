@@ -1,0 +1,17 @@
+PROTEL NETLIST 2.0
+(
+VDD
+R10-1
+U1-1
+)
+(
+RESET
+R10-2
+C26-1
+U1-3
+)
+(
+GND
+C26-2
+U1-2
+)

@@ -4,7 +4,8 @@ TS800X UART RTS 自动烧录工具
 
 通过 CH340 的 RTS 管脚控制芯片硬件 RESET，实现完全无人值守烧录：
 
-    RTS 拉低 100ms（复位）→ 释放（芯片进入 ROM bootloader）
+    默认低有效：RTS 物理低电平保持 100ms → 释放（芯片进入 ROM bootloader）
+    高有效模式按所选极性输出对应复位电平。
     → 连续 SYNC → [BAUD] → [ERASE] → DOWNLOAD → BOOT
 
 协议实现复用兄弟技能 ts800x-uart-download 的 uart_download.py，避免重复维护。
@@ -51,45 +52,55 @@ else:
 # ------------------------------------------------------------
 # 常量
 # ------------------------------------------------------------
-RTS_HOLD_MS_DEFAULT = 100      # 已验证值：RTS 拉低 100ms
+RTS_HOLD_MS_DEFAULT = 100      # 已验证值：默认低有效，物理低电平保持 100ms
 SYNC_TIMEOUT_MS_DEFAULT = 30000
 
 
 def rts_reset_pulse(bl, hold_ms: int, active_high: bool = False):
-    """RTS 复位脉冲：拉低(默认) hold_ms 后释放。
+    """RTS 复位脉冲，并记录软件下发的 RTS 输出状态。
 
-    CH340 极性: setRTS(True)->管脚低电平; setRTS(False)->管脚高电平。
-    默认低有效复位（RTS 拉低 = 复位），目标板反极性时用 --rts-active-high。
-    返回 True 表示脉冲完成。
+    CH340 / pyserial 电平映射：
+      setRTS(True)  -> RTS 物理低电平
+      setRTS(False) -> RTS 物理高电平
+
+    低有效复位：物理低电平有效，释放时输出物理高电平。
+    高有效复位：物理高电平有效，释放时输出物理低电平。
+    注意：日志和 GUI 显示的是软件输出命令，不是引脚电压回读。
     """
     ser = bl.serial
     if ser is None or not ser.is_open:
         bl._log("ERROR: 串口未打开，无法执行 RTS 复位")
         return False
 
-    # 打开后先归一化 RTS/DTR 为高电平，避免上电瞬间误触发
+    # 根据复位极性先将 RTS 置于“释放”电平，避免在准备阶段持续按住 RESET。
+    # pyserial 的 setRTS(True) 对应物理低电平，False 对应物理高电平。
+    release_rts_value = True if active_high else False
+    assert_rts_value = not release_rts_value
+    release_level = "物理低电平" if active_high else "物理高电平"
+    assert_level = "物理高电平" if active_high else "物理低电平"
+
     try:
-        ser.setRTS(False)
+        ser.setRTS(release_rts_value)
         ser.setDTR(False)
     except Exception as exc:
         bl._log(f"ERROR: 归一化 RTS/DTR 失败: {exc}")
         return False
 
-    time.sleep(0.05)  # 稳定
+    bl._log(f"RTS 输出：已释放（{release_level}）")
+    time.sleep(0.05)  # 输出稳定
 
-    # 复位脉冲
-    if active_high:
-        # RTS 高 = 复位
-        bl._log(f"RTS 复位: 置高 {hold_ms}ms (active-high)...")
-        ser.setRTS(True)
+    try:
+        action = "置高" if active_high else "拉低"
+        bl._log(f"RTS 复位: {action} {hold_ms}ms ...")
+        ser.setRTS(assert_rts_value)
+        bl._log(f"RTS 输出：复位有效（{assert_level}）")
         time.sleep(hold_ms / 1000.0)
-        ser.setRTS(False)
-    else:
-        # RTS 低 = 复位（已验证默认）
-        bl._log(f"RTS 复位: 拉低 {hold_ms}ms ...")
-        ser.setRTS(True)
-        time.sleep(hold_ms / 1000.0)
-        ser.setRTS(False)
+
+        ser.setRTS(release_rts_value)
+        bl._log(f"RTS 输出：已释放（{release_level}）")
+    except Exception as exc:
+        bl._log(f"ERROR: RTS 电平切换失败: {exc}")
+        return False
 
     bl._log("RTS 已释放，芯片应进入 ROM bootloader")
     return True
@@ -248,7 +259,7 @@ def main():
     # RTS 复位参数
     parser.add_argument('--rts-hold-ms', type=int, default=RTS_HOLD_MS_DEFAULT,
                         metavar='MS',
-                        help=f'RTS 拉低保持时间 (默认: {RTS_HOLD_MS_DEFAULT}, 范围: 10-5000)')
+                        help=f'RTS 复位有效电平保持时间 (默认: {RTS_HOLD_MS_DEFAULT}, 范围: 10-5000)')
     parser.add_argument('--rts-active-high', action='store_true',
                         help='目标板 RTS 高电平有效复位（默认低有效，已验证）')
     parser.add_argument('--sync-timeout', type=int, default=SYNC_TIMEOUT_MS_DEFAULT,

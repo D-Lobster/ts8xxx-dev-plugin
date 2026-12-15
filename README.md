@@ -1,22 +1,25 @@
 # TS8XXX 系列开发插件 · DeepSeek Harness
 
-将 TS8XXX BLE 固件开发工作流接入 DeepSeek Harness（DSH）。插件提供「TS8XXX 系列开发」Agent Preset，以及 24 个随包技能、R01-R29 编码规范、L1/L2/L3 执行流程和正式交付审查。
+将 TS8XXX BLE 固件开发工作流接入 DeepSeek Harness（DSH）。插件提供「TS8XXX 系列开发」Agent Preset，以及 27 个随包技能、R01-R29 编码规范、L1/L2/L3 执行流程和正式交付审查。
 
 **当前支持范围：TS8001 / TS8100，SDK 1.x / 2.0.x。** 规则按实际芯片、SDK 版本和板级配置选择，不把 SDK 1.x 专属规则套用到 SDK 2.0。
 
 - 版本：`VERSION`（与 `workflow.manifest.json` 的 `workflow_version` 一致）
 - 许可：MIT
 - 运行环境：Windows + DeepSeek Harness；ZIP 安装路线需要 PowerShell 5.1+
-- 技能：24 个，含构建、J-Link、UART、BLE OTA、日志、功耗、代码质量、依赖分析和终审
+- 技能：27 个，新增 TS-LINK Pro USB HID 编程器识别与在线协议探测；另含构建、J-Link、UART、BLE OTA、日志、功耗、代码质量、依赖分析和终审
 
 ## 本版重点
 
+- rope-skipping-dev Skill: rope-skipping product development, counting/display/power/connectivity, reusable drivers and verification templates.
+- easyeda-schematic-design Skill: EasyEDA schematic drawing, netlist validation and save/reload review.
+- 新增独立 `ts-link-pro-programmer` 技能：TS-LINK Pro USB HID 枚举、CMSIS-DAP 信息读取和 0x51 目标芯片 ID 只读探测；烧录/擦除协议仍待进一步验证。
 - 统一有线烧录授权：明确调试中重新下载固件时默认包含整片擦除，覆盖 J-Link、UART RTS 和手动 RESET；只探测/只读不擦除，BLE OTA 保持独立策略。
 - 同步 2026-12-02 的工作流源码：更新 L1/L2/L3、R01-R29 条件适用规则及技能内容。
 - 明确 R20 / R22 / R27 / R28 / R29 的芯片和 SDK 适用边界。
 - UART 仅保留 RTS 硬件复位自动烧录，以及手动 RESET 进入 ROM Bootloader；不再提供 A0/A1 + Magic Key 软件复位、BREAK 唤醒和 MCU 解析器示例。
 - DSH 插件管理器/市场安装通过 `customSkillDirs` 自动发现包内技能；ZIP 安装脚本则使用 Junction 链接。两条路线二选一，避免重复列出技能。
-- 保留 ChatGPT Remote Desktop Commander 工作方式，见 [GPT_REMOTE.md](GPT_REMOTE.md)。
+- ChatGPT 远程开发优先使用 Chengxu Desktop Agent，Remote Desktop Commander 作为备用，见 [GPT_REMOTE.md](GPT_REMOTE.md)。
 
 ## 安装
 
@@ -90,7 +93,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 
 ## GPT 远程开发
 
-ChatGPT 可通过用户授权的 Remote Desktop Commander 读取本插件 Skill 并在 Windows 上操作工程。它不是 ChatGPT 原生加载 DSH bundle。每个新会话先提供插件绝对路径和目标工程路径，并遵循 [GPT_REMOTE.md](GPT_REMOTE.md)。
+ChatGPT 优先通过用户已连接的 Chengxu Desktop Agent 读取本插件 Skill 并在 Windows 上操作工程；仅在 Chengxu 不可用或缺少所需能力时，才使用 Remote Desktop Commander。ChatGPT 不是原生加载 DSH bundle。每个新会话先提供插件绝对路径和目标工程路径，并遵循 [GPT_REMOTE.md](GPT_REMOTE.md)。
 
 ## 维护与验证
 
@@ -101,7 +104,7 @@ npm run check:plugin
 npm run test:app-audit
 ```
 
-- `check:plugin`：检查版本一致性、24 个随包技能、hooks、R01-R29、清单路径和包文件。
+- `check:plugin`：检查版本一致性、27 个随包技能、hooks、R01-R29、清单路径和包文件。
 - `test:app-audit`：运行 APP 静态扫描器的正向/反向样例测试。
 - APP 扫描结果是静态候选项，不是自动 PASS；需人工复核。
 
@@ -113,9 +116,9 @@ npm run test:app-audit
 | `package.json` / `index.js` | DSH bundle 与市场入口 |
 | `workflow.manifest.json` | 版本、技能、hooks、执行等级和宿主映射 |
 | `AGENTS.md` / `WORKFLOW.md` | DSH 会话规则与开发流程 |
-| `GPT_REMOTE.md` | ChatGPT + Remote Desktop Commander 接入说明 |
+| `GPT_REMOTE.md` | ChatGPT + Chengxu Desktop Agent 远程开发接入说明（Remote Desktop Commander 备用） |
 | `RULES/` | R01-R29 编码规范和终审清单 |
 | `TEMPLATES/` | PROGRESS / TODO / MEMORY 模板 |
-| `_hook_skills/` | 24 个技能及其脚本、参考资料 |
+| `_hook_skills/` | 27 个技能及其脚本、参考资料 |
 | `scripts/` | 插件一致性检查和 APP 审计工具 |
 | `install.ps1` | 独立安装、校验和卸载脚本 |

@@ -50,7 +50,7 @@
                 （ts800x_workflow_for_ai），规范优先级：workflow.manifest.json →
                 WORKFLOW.md → RULES/CODING_STANDARD.md（R01-R29）→ RULES/REVIEW_CHECKLIST.md。
                 全局 TS800X 技能已装配（ts800x-workflow、ts800x-coding-standard、
-                ts800x-team-orchestrator、ts800x-build、ts800x-flash、ts800x-uart-download、
+                ts800x-team-orchestrator、ts800x-build、ts800x-flash、ts-link-pro-programmer、rope-skipping-dev、easyeda-schematic-design、ts800x-uart-download、
                 ts800x-ble-ota、ts800x-log-system、ts800x-code-quality、ts800x-dependency-analyzer、
                 ts800x-final-reviewer、ts800x-code-reader、ts800x-static-analysis 等），
                 按任务关键词加载对应技能正文后执行，不凭记忆编造规则。

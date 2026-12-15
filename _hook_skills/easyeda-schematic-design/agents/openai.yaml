@@ -1,0 +1,4 @@
+interface:
+  display_name: "嘉立创 EDA 原理图绘制"
+  short_description: "从参考图逐脚建表、复用开发板、批量绘制并验证保存后的真实网表"
+  default_prompt: "请用 $easyeda-schematic-design 对照参考 PDF 整理原理图，逐脚验证后报告结果。"

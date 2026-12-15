@@ -23,8 +23,8 @@ if (pkg.version !== version || pkg.version !== manifest.workflow_version) {
     ', VERSION=' + version + ', manifest=' + manifest.workflow_version);
 }
 
-if (manifest.skills.length !== 24) {
-  errors.push('expected 24 DSH skills for this release; found ' + manifest.skills.length);
+if (manifest.skills.length !== 27) {
+  errors.push('expected 27 DSH skills for this release; found ' + manifest.skills.length);
 }
 
 const skillNames = new Set();
@@ -143,5 +143,5 @@ if (errors.length) {
   console.error(errors.map((error) => 'FAIL: ' + error).join('\n'));
   process.exitCode = 1;
 } else {
-  console.log('PASS: version, 24 DSH skills, hooks, R01-R29, package entries, host docs, SDK matrix and UART cleanup');
+  console.log('PASS: version, 27 DSH skills, hooks, R01-R29, package entries, host docs, SDK matrix and UART cleanup');
 }

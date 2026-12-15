@@ -36,7 +36,8 @@ prebuilt/examples → implement/integrate → build 0/0
 | 编译 | `_hook_skills/ts800x-build/build.ps1` |
 | 依赖 | `_hook_skills/ts800x-dependency-analyzer/analyze_dependencies.ps1` |
 | 可选交付审计 | `_hook_skills/ts800x-flash/pre_flash_gate.ps1` |
-| JLink（烧录/RTT/调试） | `_hook_skills/ts800x-flash/`（策略 + `run_cli.ps1` CLI 实现） |
+| SEGGER J-Link（烧录/RTT/调试） | `_hook_skills/ts800x-flash/`（策略 + `run_cli.ps1` CLI 实现） |
+| TS-LINK Pro（USB HID / 在线协议） | `_hook_skills/ts-link-pro-programmer/`（当前为只读枚举与芯片 ID 探测） |
 | UART（RTS 自动 + 人工 RESET） | `_hook_skills/ts800x-uart-download/`（rts_uart_download.py / uart_download.py） |
 | OTA | `_hook_skills/ts800x-ble-ota/ble_ota.py` |
 | UART 日志 | `_hook_skills/ts800x-log-system/uart_capture.py` |

@@ -82,8 +82,16 @@ DSH 会话不依赖工作流仓库中的 PowerShell 状态机脚本。正式验�
 | 通道 | 何时用 | 实现 |
 |------|--------|------|
 | **JLink**（默认有线） | 有线烧录 / RTT / 调试 | `ts800x-flash`（策略 + `run_cli.ps1` CLI 实现一体，无 MCP server） |
+| **TS-LINK Pro**（USB HID） | 编程器识别 / 在线芯片 ID 探测（当前只读） | `ts-link-pro-programmer` |
 | **UART** | 串口烧录 / 无人值守 | `ts800x-uart-download`（RTS 自动复位推荐 + 人工 RESET 两模式合一） |
 | **BLE OTA** | 无线升级 | `ts800x-ble-ota`；生产需 64 字节签名 |
+
+### Product-domain Skills
+
+| Domain | Tasks | Skill |
+|---|---|---|
+| Rope-skipping product development | Counting, display, power, connectivity, drivers and hardware verification | rope-skipping-dev |
+| EasyEDA schematic design | Schematic drawing, netlist checks, save/reload verification and review | easyeda-schematic-design |
 
 PPK2 不是普通 JLink 烧录的依赖。只有 PPK2 已为功耗测量接入，且用户明确确认
 DUT 当前仅由 PPK2 供电时，才允许执行下列可选联动：

@@ -2,6 +2,21 @@
 
 版本号与本插件 `workflow.manifest.json` 的 `workflow_version` 保持一致。
 
+## v2.2.6
+
+新增 TS-LINK Pro 独立开发技能：
+
+- 新增 USB HID 设备枚举、唯一设备选择、CMSIS-DAP DAP_Info 查询和 0x51/0x03 目标芯片 ID 只读探测。
+- 使用 Windows HID / SetupAPI ctypes 实现，不依赖额外 Python HID 第三方包。
+- 固化实机验证基线：TS-Link CMSIS-DAP VID/PID 0x5453/0x1002、固件 2.0.0、报告长度 65、目标原始 ID 0x00000054，三次响应及校验和一致。
+- 明确与 SEGGER J-Link、TS800X UART ROM 下载分离；当前版本不开放擦除、烧录、配置字、MAC、密码、次数或 IAP 写入。
+- 标记 0xFF 离线协议长度问题及 CMSIS-DAP DP-IDCODE 读取待验证项，不把未验证行为作为已实现能力。
+
+- Added rope-skipping-dev with reusable counting, display, power, connectivity guidance, 39 source/reference/template files and display-driver examples.
+- Refined the verified driver notes: TM1668 remains unchanged and is marked as hardware-verified by the user; three-Hall algorithm finalization is deferred until waveform-based confirmation; LED-matrix shared display-buffer reads now use a sequence-locked snapshot; MXC51 adds checked initialization/clear APIs while retaining legacy wrappers.
+- Updated rope-skipping display shutdown and verification guidance to distinguish communication-driven displays from direct-scan LED matrices.
+- Registered easyeda-schematic-design with its 11-file scripts/assets/reference bundle; source and local copy SHA-256 verified identical.
+
 ## v2.2.5
 
 统一固件烧录授权和整片擦除策略：

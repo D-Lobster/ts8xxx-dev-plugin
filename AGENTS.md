@@ -13,11 +13,13 @@ This standalone DSH plugin is the authoritative workflow package for its install
 5. `cordis.patch.yml`: DSH preset and host composition.
 
 ## Entry and execution
+- For rope-skipping product/firmware work, load rope-skipping-dev; for EasyEDA schematic drawing and review, load easyeda-schematic-design.
 
 - Start with `ts800x-workflow`; load the relevant Skill's complete `SKILL.md` and verify its real script paths and parameters before using tools.
 - For requirements or architecture work, use `ts800x-requirements-analyst` and `ts800x-architect`; for implementation use the relevant module Skill.
 - Build with `_hook_skills/ts800x-build/build.ps1`. Require 0 errors, 0 warnings and fresh, non-empty output artifacts.
-- J-Link/SWD and RTT use `ts800x-flash`; UART uses `ts800x-uart-download`; BLE OTA uses `ts800x-ble-ota`. Do not invent tool arguments, addresses, device identities or flash layouts.
+- SEGGER J-Link/SWD and RTT use `ts800x-flash`; TS-LINK Pro USB HID uses `ts-link-pro-programmer`; UART uses `ts800x-uart-download`; BLE OTA uses `ts800x-ble-ota`. Do not conflate these transports or invent tool arguments, addresses, device identities or flash layouts.
+- The initial TS-LINK Pro skill is read-only (`list` / `probe`); do not infer target model from raw chip ID 0x54 or claim Flash programming support until the remaining protocol is verified.
 - UART supports RTS hardware-reset automatic flashing and manual RESET entry to ROM Bootloader. The removed A0/A1 + Magic Key software-reset/BREAK parser path must not be reintroduced.
 - Flash authorization: when the user explicitly asks to debug and that workflow requires downloading firmware again, or explicitly asks to flash, full-chip erase is included in that authorization; do not ask for erase approval again. This applies to J-Link, UART RTS and manual RESET. Read-only probes and --sync-only must not erase; BLE OTA keeps its independent strategy. Verify the chip, image, address range and target before writing.
 - PPK2 is optional. Use its power-control functions only when the PPK2 wiring and DUT power source are confirmed and the user authorizes the action.

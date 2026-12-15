@@ -1,6 +1,6 @@
 {
     "schema_version":  1,
-    "workflow_version":  "2.2.5",
+    "workflow_version":  "2.2.6",
     "canonical_root":  ".",
     "policies":  {
                      "workflow":  "WORKFLOW.md",
@@ -18,7 +18,7 @@
                   "gpt":  {
                               "instructions":  "GPT_REMOTE.md",
                               "skills_root":  "_hook_skills",
-                              "transport":  "Remote Desktop Commander"
+                              "transport":  "Chengxu Desktop Agent (Remote Desktop Commander fallback)"
                           }
               },
     "skills":  [
@@ -85,6 +85,21 @@
                    {
                        "name":  "ts800x-flash",
                        "source":  "_hook_skills/ts800x-flash",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "ts-link-pro-programmer",
+                       "source":  "_hook_skills/ts-link-pro-programmer",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "rope-skipping-dev",
+                       "source":  "_hook_skills/rope-skipping-dev",
+                       "mode":  "auto"
+                   },
+                   {
+                       "name":  "easyeda-schematic-design",
+                       "source":  "_hook_skills/easyeda-schematic-design",
                        "mode":  "auto"
                    },
                    {
@@ -184,6 +199,15 @@
                   "flash":  [
                                 "ts800x-flash"
                             ],
+                  "ts-link-pro-programmer":  [
+                                                "ts-link-pro-programmer"
+                                            ],
+                  "rope-skipping-dev":  [
+                                              "rope-skipping-dev"
+                                          ],
+                  "easyeda-schematic-design":  [
+                                                   "easyeda-schematic-design"
+                                               ],
                   "log-system":  [
                                      "ts800x-log-system"
                                  ],
