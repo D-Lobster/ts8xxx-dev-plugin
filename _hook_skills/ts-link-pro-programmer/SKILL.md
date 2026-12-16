@@ -23,7 +23,7 @@ Do not mix their frame layouts, address widths or command semantics.
 
 ## Windows CLI
 
-Use Chengxu Desktop Agent as the primary Windows execution path; use Remote Desktop Commander only if Chengxu is unavailable or lacks a required operation. No third-party Python HID package is required; the implementation uses Windows HID / SetupAPI through Python `ctypes`.
+Use Chengxu Desktop Agent as the only Windows execution path. If Chengxu is unavailable or lacks a required operation, report BLOCKED and wait; do not switch executors. No third-party Python HID package is required; the implementation uses Windows HID / SetupAPI through Python ctypes.
 
 From the TS8XXX plugin root:
 

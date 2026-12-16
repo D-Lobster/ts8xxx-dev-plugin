@@ -2,6 +2,12 @@
 
 版本号与本插件 `workflow.manifest.json` 的 `workflow_version` 保持一致。
 
+## v2.2.8
+
+- Make Chengxu Desktop Agent the sole Windows execution path for ChatGPT-assisted development; when unavailable, report BLOCKED and wait rather than switching executors.
+- Remove legacy fallback-executor references from the GPT instructions, README, manifest, and TS-LINK Pro Skill.
+- Keep the existing 27-Skill bundle and marketplace catalog entry; the stable latest-release asset will serve this version.
+
 ## v2.2.7
 
 - Clarify that all 27 bundled Skills can be discovered and used directly in a standard DSH session; selecting the dedicated 「TS8XXX 系列开发」Agent Preset is no longer required.
