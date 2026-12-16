@@ -1,6 +1,6 @@
 {
     "schema_version":  1,
-    "workflow_version":  "2.2.7",
+    "workflow_version":  "2.2.8",
     "canonical_root":  ".",
     "policies":  {
                      "workflow":  "WORKFLOW.md",
@@ -18,7 +18,7 @@
                   "gpt":  {
                               "instructions":  "GPT_REMOTE.md",
                               "skills_root":  "_hook_skills",
-                              "transport":  "Chengxu Desktop Agent (Remote Desktop Commander fallback)"
+                              "transport":  "Chengxu Desktop Agent only; no fallback executor"
                           }
               },
     "skills":  [
