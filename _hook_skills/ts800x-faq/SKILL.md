@@ -7,7 +7,7 @@ description: TS800X 历史 FAQ 检索入口。用于报错、BLE、2.4G、低功
 
 本 FAQ 原始资料标注适用 SDK **V1.5.1+**，属于历史检索资料，不代表 SDK 2.0 或所有芯片版本均适用。先用索引定位线索，再到 references/TS800X-FAQ.md 查原文；实际结论必须核对目标芯片/SDK 的 README、头文件、范例和实现。
 
-**使用原则**：FAQ 给出的是"已知原因 + 官方推荐做法"，不是猜测。若 FAQ 与该版本
+**使用原则**：FAQ 包含历史官方资料与明确标注的现场反馈；现场现象不等于已定位根因。若 FAQ 与该版本
 SDK 的实际头文件/例程冲突，以本地 SDK 为准并报告差异，不要凭 FAQ 记忆改代码。
 
 ---
@@ -84,7 +84,7 @@ BLE 基带定时器（BBTIME）存活检测——见编码规范 **R27**。BLE �
 | 2.7 | ADC 采样 | BLE 共存限制、采样不准/漂移、最小代码模板、启动时初始化问题 |
 | 2.8 | PWM 输出 | 无波形排查、频率/占空比计算、改占空比影响频率、互补输出、GPIO0/GPIO1 异常、TS8100 GPIO2 配 PWM 导致系统复位、分频器取值、定时器 48MHz 限制 |
 | 2.9 | 串行外设 | 日志 RTT/UART 切换、UART 波特率、I2C 失败、SPI 中断 vs 轮询 |
-| 2.10 | Flash & OTA | Flash 读写、OTA 流程、升级后无法启动、Flash 布局、Bootloader 烧录确认 |
+| 2.10 | Flash & OTA | Flash 读写、OTA 流程、升级后无法启动、Flash 布局、Bootloader 烧录确认、重复 MTU 变更与 iOS OTA 兼容性 |
 | 2.11 | 调试日志 | RTT vs UART、HardFault 定位、看门狗、Assert 框架、协议栈内部日志、BLE 干扰卡死检测 |
 | 2.12 | EMC 认证 | 已通过认证、FCC 注意项、TX Power 范围、谐波处理 |
 | 2.13 | 硬件工具 | 晶振选型、32K 校准、OTP 配置、bin2c/srec_cat、J-Link RTT、GPIO0/1 调试占用、项目模板、BLE 例程功能 |
@@ -109,6 +109,7 @@ BLE 基带定时器（BBTIME）存活检测——见编码规范 **R27**。BLE �
 | PWM 无输出 / 频率不对 | 2.8 Q1、Q3；TS8100 GPIO2 上配置会复位，见 2.8 Q8 |
 | 不明原因系统复位 | TS8100 检查是否把 GPIO2 配成了 PWM（2.8 Q8）；改连接间隔后复位见必看 R2 |
 | OTA 升级后不启动 | 2.10 Q3；2.10 Q4 Flash 布局 |
+| OTA 中断 / 同一连接两次 MTU 变更 / iPhone OTA 失败 | 2.10 Q7：MTU 交换时序与实际写入长度（仅故障排查，非代码审核项） |
 | 进入 HardFault 无定位手段 | 2.11 Q2；2.11 Q5 协议栈日志 |
 | GPIO0/GPIO1 功能异常或无法调试 | 2.8 Q5；2.13 Q6 |
 
@@ -131,9 +132,20 @@ BLE 基带定时器（BBTIME）存活检测——见编码规范 **R27**。BLE �
 
 ## 详细答案位置
 
-- 完整 FAQ（含 83 个问答、代码示例、参数表）：
+- 完整 FAQ（含 85 个索引条目、代码示例、参数表）：
   `references/TS800X-FAQ.md`
 - 按章节查：先在上表定位章节号（如 2.6），再到 references 文件搜索
   `## 2.6` 或问题关键词。
 - 引用 FAQ 结论时必须区分「官方 FAQ 说法」与「本机 SDK 实测结果」；
   未在真机复现的结论不得写成 `[已验证]`。
+
+
+## Notify 长包导致断连事件不分发/广播不恢复：自动推荐修复
+
+当用户报告以下组合症状时，主动检索 FAQ 2.14：Notify 大包/连续发送出现 `-12`；Central 突然断电或无线失联；supervision timeout 后不进入 `GAPEVT_DISCONNECTED`；ADV enable 未执行、Peripheral 不再广播，但 MCU/UART 其他功能仍运行。
+
+先确认目标 SDK 的 `-12` 是否为 `-ENOMEM`，再核对 Notify/HCI 是否共用缓冲池、Host/LL 状态及 HCI Disconnect Complete 分发链。若证据与 FAQ 2.14 一致，优先建议把连接、MTU、共享 pool 余量、ACL TX 在途限制及 `-ENOMEM` 非阻塞退避直接放进现有 `userSimpleProfile_Notify()`（或目标工程等价公共 Notify 入口）。可在单函数内完成，不要求新增自定义 `.h` 或辅助函数。
+
+不得跨 SDK 复制参数：必须核实资源符号、计数数组下标、内存布局、调用上下文和并发情况。上层遇到 `-EAGAIN` 必须保留 pending 数据并稍后重试，不能忙等或丢弃。不能伪造断连事件或强行 enable ADV。若根因证据不符，继续一般 BLE 断连/Host-HCI 队列排查，不要机械套用。
+
+该案例目前仅在 TS8001 SDK V1.6.4 独立双板范例验证；客户 APP 集成及真实物理断电测试需另行验收。

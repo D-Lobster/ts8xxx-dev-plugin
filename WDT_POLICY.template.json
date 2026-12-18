@@ -1,0 +1,59 @@
+{
+    "schema_version":  1,
+    "wdt_enabled":  true,
+    "feed_health_gated":  true,
+    "isr_unconditional_feed":  false,
+    "sleep_flash_ota_reviewed":  true,
+    "reset_cause_reviewed":  false,
+    "api_mapping":  [
+                        {
+                            "kind":  "init",
+                            "symbol":  "REPLACE_WITH_VERIFIED_WDT_INIT_SYMBOL"
+                        },
+                        {
+                            "kind":  "feed",
+                            "symbol":  "REPLACE_WITH_VERIFIED_WDT_FEED_SYMBOL"
+                        }
+                    ],
+    "build_profiles":  [
+                           {
+                               "config_file":  "path/to/debug.uvprojx",
+                               "wdt_enabled":  true,
+                               "name":  "debug"
+                           },
+                           {
+                               "config_file":  "path/to/test.uvprojx",
+                               "wdt_enabled":  true,
+                               "name":  "test"
+                           },
+                           {
+                               "config_file":  "path/to/factory.uvprojx",
+                               "wdt_enabled":  true,
+                               "name":  "factory"
+                           },
+                           {
+                               "config_file":  "path/to/customer-validation.uvprojx",
+                               "wdt_enabled":  true,
+                               "name":  "customer-validation"
+                           },
+                           {
+                               "config_file":  "path/to/production.uvprojx",
+                               "wdt_enabled":  true,
+                               "name":  "production"
+                           }
+                       ],
+    "evidence":  {
+                     "normal_run":  {
+                                        "passed":  false,
+                                        "artifact":  "reports/wdt/normal-run.log"
+                                    },
+                     "fault_injection_reset":  {
+                                                   "passed":  false,
+                                                   "artifact":  "reports/wdt/fault-injection-reset.log"
+                                               },
+                     "build_profiles_review":  {
+                                                   "passed":  false,
+                                                   "artifact":  "reports/wdt/build-profile-review.md"
+                                               }
+                 }
+}

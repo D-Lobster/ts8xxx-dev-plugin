@@ -114,7 +114,15 @@ RAM/运行状态的睡眠唤醒；PPK2 供电命令成功也只证明命令已�
 `log_analyze.py` 把 ERROR/FAIL/WARN/空日志判为失败。日志通过只证明文本可观测；
 LED/按键/马达等仍需人工观察。
 
-## 7. Git 与独立正式交付
+## 7. R30 WDT 代码审查与量产门禁
+
+- 每个 TS8XXX 应用工程必须维护 WDT_POLICY.json，从插件根目录的 WDT_POLICY.template.json 初始化。
+- 所有 debug/test/factory/customer-validation/production 构建配置逐一列入；任一 profile 未明确启用 WDT 即 FAIL。
+- 模块正式验收、客户交付和量产交付前，执行 node scripts/audit-wdt.cjs <PROJECT_ROOT> <PROJECT_ROOT>/reports/wdt/r30_audit.json。
+- 必须有当前版本正常运行、受控停止关键任务后的 WDT 复位、所有构建配置复核证据。证据必须是工程内真实文件并绑定源码/固件版本。
+- PASS 才可进入正式交付；BLOCKED 不可验收；发现 WDT 关闭配置为 FAIL。静态扫描不能代替真机故障注入。
+
+## 8. Git 与独立正式交付
 
 正式交付独立于 L1/L2/L3；明确要求客户正式版本才执行完整交付，不因普通开发或复制测试固件自动启动。按实际变更范围审核，完整最终 Rebuild、依赖、质量、适用 R01-R30、功能回归及终审，核实芯片/SDK/版本/HEX/BIN/OTA 产物与说明。旧项目历史证据未绑定当前版本不得直接用于交付。
 
@@ -134,3 +142,8 @@ PROGRESS.md   TODO.md   MEMORY.md   context/   reports/   logs/
 ```
 
 按等级与实际需要维护；L1 不强制建档。声称已交接或正式完成时，所需证据必须存在且可解析。
+
+
+## Notify 长包断连故障的 FAQ 路由
+
+遇到 Notify 长包/连续发送返回 `-12`，Central 突然断电或无线失联，supervision timeout 后未进入 `GAPEVT_DISCONNECTED`、ADV 不恢复且 UART 仍运行时，必须检索 `ts800x-faq` 的 FAQ 2.14。先核对目标 SDK 的 errno、共享 BLE buffer pool、ACL TX 与 HCI Disconnect Complete 事件分发；证据匹配后，优先建议在现有 `userSimpleProfile_Notify()`（或等价公共 Notify 入口）内完成连接/MTU/pool/ACL/非阻塞退避保护，不要求新增自定义 `.h` 或辅助函数。上层必须保留 `-EAGAIN` 对应的 pending 数据，禁止忙等或丢弃。V1.6.4 案例参数不得跨 SDK 直接套用，按 FAQ 2.14 重新核实。

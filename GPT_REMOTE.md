@@ -10,3 +10,8 @@ ChatGPT 仅通过用户已连接的 Chengxu Desktop Agent 操作 Windows。若 C
 6. 保护客户源码和日志：不将其上传到公开插件仓库；仅提交授权的插件改动。项目状态写入目标项目，不依赖聊天记忆。没有设备连接或工具权限时明确 BLOCKED。
 
 新会话示例：仅使用 Chengxu Desktop Agent 读取我电脑上的 TS8XXX 插件 GPT_REMOTE.md，按其规范开发目标工程 <绝对路径>。先确认插件版本和目标工程，不自动烧录；若 Chengxu 不可用或缺少所需能力，报告 BLOCKED，不切换其他执行器。
+
+
+## Notify 长包断连故障的 FAQ 路由
+
+遇到 Notify 长包/连续发送返回 `-12`，Central 突然断电或无线失联，supervision timeout 后未进入 `GAPEVT_DISCONNECTED`、ADV 不恢复且 UART 仍运行时，必须检索 `ts800x-faq` 的 FAQ 2.14。先核对目标 SDK 的 errno、共享 BLE buffer pool、ACL TX 与 HCI Disconnect Complete 事件分发；证据匹配后，优先建议在现有 `userSimpleProfile_Notify()`（或等价公共 Notify 入口）内完成连接/MTU/pool/ACL/非阻塞退避保护，不要求新增自定义 `.h` 或辅助函数。上层必须保留 `-EAGAIN` 对应的 pending 数据，禁止忙等或丢弃。V1.6.4 案例参数不得跨 SDK 直接套用，按 FAQ 2.14 重新核实。
