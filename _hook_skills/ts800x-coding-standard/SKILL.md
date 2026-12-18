@@ -11,7 +11,7 @@ description: TS8XXX application coding rules R01-R30 for TS8001 and TS8100 SDK 1
 
 先识别目标芯片、实际 SDK 版本、工具链和板级配置；读取目标 SDK 自带说明、头文件、范例及必要实现。不复制 SDK 内部源码到插件，不凭旧 SDK 经验套用新 SDK。未知或冲突的版本不得猜测，专属规则标记待核实。规范约束自行开发的应用代码；保留 SDK、第三方、生成文件的原接口、ABI 和原有风格，不为合规批量改写。SDK 保持只读，应用目录依据实际工程确定。
 
-## R01-R29
+## R01-R30
 
 | 编号 | 主题 | 核心要求 | 适用范围 |
 |---|---|---|---|
@@ -56,6 +56,7 @@ description: TS8XXX application coding rules R01-R30 for TS8001 and TS8100 SDK 1
 | R27 BBTIME（启用 BLE） | 必须 | 不强制 | 必须 | 不强制 |
 | R28 RAM 保留 | 本地核实 | 本地核实 | 本地核实 | 本地核实 |
 | R29 优化等级 | -O1 | 参考范例 | -O1 | 参考范例 |
+| R30 WDT | 必须 | 必须 | 必须 | 必须 |
 
 ## R12-R16 执行边界
 
