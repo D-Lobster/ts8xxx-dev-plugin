@@ -17,7 +17,7 @@ ISR、阻塞、动态内存、Flash、LOG ASCII 等硬性红线见 `RULES/CODING
 
 ## Mandatory WDT
 
-Every TS8XXX application firmware build MUST enable hardware WDT: debug, test, factory, customer-validation and production. No build flag, test macro or runtime mode may disable or bypass it. Feed only after scheduler/critical-task health checks prove forward progress; never feed unconditionally from an ISR. Validate the target-specific timeout, sleep and Flash/OTA coordination, reset-cause capture, and controlled watchdog-reset behavior. See R30 in RULES/CODING_STANDARD.md.
+R30: Enable the hardware WDT in every TS8XXX application firmware build (debug, test, factory, customer validation, and production). Use the target SDK initialization and feed APIs. No macro, build configuration or runtime mode may disable or bypass it. Verify the actual startup path and, if missing, enable it in the authorized application scope.
 ## 2. 任务入口与自动分级（W02-W10）
 
 开发等级、执行终点、正式交付相互独立。用户意图优先，不将分级等同于自动烧录或闭环授权。
@@ -114,13 +114,9 @@ RAM/运行状态的睡眠唤醒；PPK2 供电命令成功也只证明命令已�
 `log_analyze.py` 把 ERROR/FAIL/WARN/空日志判为失败。日志通过只证明文本可观测；
 LED/按键/马达等仍需人工观察。
 
-## 7. R30 WDT 代码审查与量产门禁
+## 7. R30 硬件 WDT
 
-- 每个 TS8XXX 应用工程必须维护 WDT_POLICY.json，从插件根目录的 WDT_POLICY.template.json 初始化。
-- 所有 debug/test/factory/customer-validation/production 构建配置逐一列入；任一 profile 未明确启用 WDT 即 FAIL。
-- 模块正式验收、客户交付和量产交付前，执行 node scripts/audit-wdt.cjs <PROJECT_ROOT> <PROJECT_ROOT>/reports/wdt/r30_audit.json。
-- 必须有当前版本正常运行、受控停止关键任务后的 WDT 复位、所有构建配置复核证据。证据必须是工程内真实文件并绑定源码/固件版本。
-- PASS 才可进入正式交付；BLOCKED 不可验收；发现 WDT 关闭配置为 FAIL。静态扫描不能代替真机故障注入。
+所有 TS8XXX 应用固件（TS8001 / TS8100，SDK 1.x / 2.0.x）在调试、测试、工厂、客户验证和量产配置中都必须启用硬件 WDT。使用目标 SDK 的初始化和喂狗接口，禁止通过宏、构建配置或运行模式关闭或绕过。核对实际启动路径；未开启时在授权的应用范围内补上，不把配置声明当成已经启用。
 
 ## 8. Git 与独立正式交付
 

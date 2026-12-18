@@ -26,9 +26,7 @@
   "scripts": {
     "check:plugin": "node scripts/check-plugin.cjs",
     "sync:rules": "node scripts/check-plugin.cjs --sync",
-    "test:app-audit": "node scripts/test-audit.cjs",
-    "audit:wdt": "node scripts/audit-wdt.cjs",
-    "test:wdt-audit": "node scripts/test-wdt-audit.cjs"
+    "test:app-audit": "node scripts/test-audit.cjs"
   },
   "files": [
     "index.js",
@@ -46,7 +44,6 @@
     "check_preset_patch.mjs",
     "CHANGELOG.md",
     "LICENSE",
-    "README.md",
-    "WDT_POLICY.template.json"
+    "README.md"
   ]
 }

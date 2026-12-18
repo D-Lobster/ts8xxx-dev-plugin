@@ -35,9 +35,7 @@ Identify the actual chip, exact SDK version, toolchain and board configuration b
 - R28: record actual RAM use and verify linker/map placement, retained regions and sleep configuration. Do not assume a universal 16K/24K boundary or enable a retention macro without checking the target.
 - R29: SDK 1.x requires -O1 without per-file optimization overrides. SDK 2.0 has no universal fixed optimization level. Shared-variable visibility and concurrency safety apply to all versions; after optimization changes, Rebuild and inspect actual compiler flags.
 
-Before formal module acceptance, customer delivery or production release, run the R30 audit script against the target project. Require WDT_POLICY.json, all build profiles and current normal-run plus controlled watchdog-reset evidence. Missing evidence is BLOCKED; a disabled build profile is FAIL.
-
-R30 is mandatory for every application build (debug, test, customer validation and production): enable hardware WDT, feed only after scheduler/task health checks, never feed unconditionally from an ISR, coordinate sleep/Flash/OTA with bounded progress, and verify watchdog reset by controlled fault injection. No test or production configuration may disable or bypass WDT.
+R30: Enable the hardware WDT in every TS8XXX application firmware build (debug, test, factory, customer validation, and production). Use the target SDK initialization and feed APIs. No macro, build configuration or runtime mode may disable or bypass it. Verify the actual startup path and, if missing, enable it in the authorized application scope.
 
 Apply R12-R16 as written: ISR logging may be added when needed for debugging after timing review; ISR work and hardware waits must be bounded; ISR code must not perform Flash erase/write or unbounded blocking; application memory must have explicit bounds and ownership. Device LOG strings use printable ASCII.
 

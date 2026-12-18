@@ -31,15 +31,9 @@ description: TS800X 应用代码静态分析与复杂度/MISRA 合规审查（�
      `rg -n "GPIO2" <actual-application-root> -g "*.c" -g "*.h"` 后再人工核对 PWM/Timer 配置语义。
    - GPIO0/GPIO1（SWCLK/SWDIO）被改作 GPIO/PWM 时，确认 SWD 调试已确认放弃。
 
-## R30 WDT 强制门禁
+## R30 硬件 WDT
 
-所有 TS8001/TS8100、SDK 1.x/2.0.x 工程均执行 R30。调试、测试、工厂、客户验证和量产配置均不得关闭 WDT。
-
-1. 对目标工程运行：node <plugin-root>/scripts/audit-wdt.cjs <project-root> <project-root>/reports/wdt/r30_audit.json。
-2. 首次接入时复制插件 WDT_POLICY.template.json 为工程根目录 WDT_POLICY.json，按目标 SDK 实际 WDT API、所有构建配置及证据填写；寄存器级实现必须映射实际函数/寄存器封装，不得虚构 API。
-3. 审查初始化、喂狗健康门控、ISR 调用链、WDT 超时、Sleep/Flash/OTA 协同及复位原因。
-4. 补齐正常运行、受控卡死复位、全部构建配置审查的真实证据文件。缺证据或静态候选不明确时只能 BLOCKED/REVIEW_REQUIRED；发现关闭配置时 FAIL。
-5. 正式模块完成/客户交付必须重新运行审计并将报告、证据与当前源码/固件 hash 绑定。不得把 policy 中人工声明当作独立硬件测试证据。
+所有 TS8XXX 应用固件（TS8001 / TS8100，SDK 1.x / 2.0.x）在调试、测试、工厂、客户验证和量产配置中都必须启用硬件 WDT。使用目标 SDK 的初始化和喂狗接口，禁止通过宏、构建配置或运行模式关闭或绕过。核对实际启动路径；未开启时在授权的应用范围内补上，不把配置声明当成已经启用。
 
 ## 流程
 

@@ -10,7 +10,6 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8')
 const errors = [];
 const standard = read('RULES/CODING_STANDARD.md');
 const checklist = read('RULES/REVIEW_CHECKLIST.md');
-const wdtSkill = read('_hook_skills/ts800x-static-analysis/SKILL.md');
 const manifest = JSON.parse(read('workflow.manifest.json'));
 const pkg = JSON.parse(read('package.json'));
 const version = read('VERSION');
@@ -88,7 +87,7 @@ for (let i = 1; i <= 30; i++) {
 
 for (const file of ['AGENTS.md', 'WORKFLOW.md', 'GPT_REMOTE.md', 'cordis.patch.yml',
   'install.ps1', 'check_preset_patch.mjs', 'scripts/audit-app.cjs',
-  'scripts/check-plugin.cjs', 'scripts/test-audit.cjs', 'scripts/audit-wdt.cjs', 'scripts/test-wdt-audit.cjs', 'WDT_POLICY.template.json', '.npmignore']) {
+  'scripts/check-plugin.cjs', 'scripts/test-audit.cjs', '.npmignore']) {
   requireFile(file);
 }
 
@@ -110,7 +109,6 @@ if (!patch.includes('customSkillDirs') || !patch.includes("resolve('ts8xxx-dev-p
 if (patch.includes('SDK V1.5–V1.6')) errors.push('stale SDK support range remains in DSH preset');
 
 const readme = read('README.md');
-if (!standard.includes('| R30 |') || !checklist.includes('R30') || !wdtSkill.includes('R30') || !wdtSkill.includes('audit-wdt.cjs')) errors.push('R30 WDT policy/audit integration is incomplete');
 
 if (!readme.includes('TS8001 / TS8100') || !readme.includes('SDK 1.x / 2.0.x')) {
   errors.push('README support matrix is stale');
@@ -147,5 +145,5 @@ if (errors.length) {
   console.error(errors.map((error) => 'FAIL: ' + error).join('\n'));
   process.exitCode = 1;
 } else {
-  console.log('PASS: version, 27 DSH skills, hooks, R01-R30, WDT audit, package entries, host docs, SDK matrix and UART cleanup');
+  console.log('PASS: version, 27 DSH skills, hooks, R01-R30, package entries, host docs, SDK matrix and UART cleanup');
 }

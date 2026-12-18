@@ -23,14 +23,9 @@
 - DSH 插件管理器/市场安装通过 `customSkillDirs` 自动发现包内技能；ZIP 安装脚本则使用 Junction 链接。两条路线二选一，避免重复列出技能。
 - ChatGPT 远程开发仅使用 Chengxu Desktop Agent；连接不可用或能力不足时报告 BLOCKED，不切换其他执行器，见 [GPT_REMOTE.md](GPT_REMOTE.md)。
 
-## R30 WDT 工程门禁
+## R30 硬件 WDT
 
-所有调试、测试、工厂、客户验证和量产构建均必须启用硬件 WDT。首次接入目标工程时，将 WDT_POLICY.template.json 复制为工程根目录 WDT_POLICY.json，按实际芯片/SDK/API、全部构建配置和真实验证证据填写。正式模块验收、客户交付及量产前执行：
-
-node scripts/audit-wdt.cjs <PROJECT_ROOT> <PROJECT_ROOT>/reports/wdt/r30_audit.json
-npm run test:wdt-audit
-
-审计结果 FAIL 表示存在明确阻断项；BLOCKED 表示缺少人工复核或测试证据。静态扫描不替代实机 WDT 故障注入。
+所有 TS8XXX 应用固件（TS8001 / TS8100，SDK 1.x / 2.0.x）在调试、测试、工厂、客户验证和量产配置中都必须启用硬件 WDT。使用目标 SDK 的初始化和喂狗接口，禁止通过宏、构建配置或运行模式关闭或绕过。核对实际启动路径；未开启时在授权的应用范围内补上，不把配置声明当成已经启用。
 
 ## 安装
 
@@ -100,7 +95,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 - R28：依据实际 RAM、linker/map、保留区和休眠配置核验，不假定固定 16K/24K。
 - R29：SDK 1.x 强制 -O1 且无单文件优化覆盖；SDK 2.0 不设统一优化等级。共享变量并发安全适用于所有版本。
 
-完整规则见 [RULES/CODING_STANDARD.md](RULES/CODING_STANDARD.md)，其中 R30 强制所有调试/测试/量产固件启用 WDT。正式验收使用 scripts/audit-wdt.cjs，并在目标工程维护 WDT_POLICY.json；流程见 [WORKFLOW.md](WORKFLOW.md)。
+完整规则见 [RULES/CODING_STANDARD.md](RULES/CODING_STANDARD.md)；研发流程见 [WORKFLOW.md](WORKFLOW.md)。
 
 ## GPT 远程开发
 
