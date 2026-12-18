@@ -1,7 +1,7 @@
 # TS8XXX DSH Plugin Workflow
 
 本文件是 TS8XXX DSH 独立插件的统一流程规范。规则细节见
-RULES/CODING_STANDARD.md（R01-R29）；宿主入口见 README.md 与 GPT_REMOTE.md。
+RULES/CODING_STANDARD.md（R01-R30）；宿主入口见 README.md 与 GPT_REMOTE.md。
 
 ## 1. 边界
 
@@ -15,6 +15,9 @@ RULES/CODING_STANDARD.md（R01-R29）；宿主入口见 README.md 与 GPT_REMOTE
 
 ISR、阻塞、动态内存、Flash、LOG ASCII 等硬性红线见 `RULES/CODING_STANDARD.md` R12-R29。
 
+## Mandatory WDT
+
+Every TS8XXX application firmware build MUST enable hardware WDT: debug, test, factory, customer-validation and production. No build flag, test macro or runtime mode may disable or bypass it. Feed only after scheduler/critical-task health checks prove forward progress; never feed unconditionally from an ISR. Validate the target-specific timeout, sleep and Flash/OTA coordination, reset-cause capture, and controlled watchdog-reset behavior. See R30 in RULES/CODING_STANDARD.md.
 ## 2. 任务入口与自动分级（W02-W10）
 
 开发等级、执行终点、正式交付相互独立。用户意图优先，不将分级等同于自动烧录或闭环授权。
@@ -27,7 +30,7 @@ ISR、阻塞、动态内存、Flash、LOG ASCII 等硬性红线见 `RULES/CODING
 
 AI 按实际影响和风险自动选级，不按行数、不要求用户手选。L1 若涉及 BLE 协议、ISR 时序、Flash、休眠状态机、公共接口或多模块风险，升级 L2；跨架构升级 L3。单独查看、讨论、编译、烧录、OTA、抓日志、测功耗、审查等直接调用相应工具，不启动额外开发流程。用户已明确的需求、授权和方案不重复确认；只有需求冲突、核心行为/硬件映射未确定、非例行破坏性操作或缺关键安全信息才询问。**例外：用户明确要求调试且本次流程需要重新下载固件，或明确要求固件烧录时，默认包含整片 Flash 擦除，这是已授权的常规烧录步骤，不得因整片擦除再次询问；J-Link、UART RTS、UART 手动 RESET 均按目标芯片执行整片擦除，BLE OTA 继续使用独立 OTA 策略。** 用户明确要求只探测/只读时不得擦除。Git 提交/推送/发布仍需授权。
 
-先从工程配置、实际 SDK 版本说明、头文件及范例核实芯片/版本/工具链；TS8001/TS8100 × SDK 1.x/2.0.x 执行相应 R01-R29。未知版本不得猜测或套用专属规则；SDK 只读，不复制内部源码。
+先从工程配置、实际 SDK 版本说明、头文件及范例核实芯片/版本/工具链；TS8001/TS8100 × SDK 1.x/2.0.x 执行相应 R01-R30。未知版本不得猜测或套用专属规则；SDK 只读，不复制内部源码。
 
 ### 已有项目与文档
 
@@ -113,13 +116,13 @@ LED/按键/马达等仍需人工观察。
 
 ## 7. Git 与独立正式交付
 
-正式交付独立于 L1/L2/L3；明确要求客户正式版本才执行完整交付，不因普通开发或复制测试固件自动启动。按实际变更范围审核，完整最终 Rebuild、依赖、质量、适用 R01-R29、功能回归及终审，核实芯片/SDK/版本/HEX/BIN/OTA 产物与说明。旧项目历史证据未绑定当前版本不得直接用于交付。
+正式交付独立于 L1/L2/L3；明确要求客户正式版本才执行完整交付，不因普通开发或复制测试固件自动启动。按实际变更范围审核，完整最终 Rebuild、依赖、质量、适用 R01-R30、功能回归及终审，核实芯片/SDK/版本/HEX/BIN/OTA 产物与说明。旧项目历史证据未绑定当前版本不得直接用于交付。
 
 - 默认功能分支；直接在 `main`/`master` 需用户授权。
 - Commit：`feat|fix|refactor|docs|chore|test: <summary>`。`git add` 限定路径。
 - 提交前需新鲜构建 + 模块验证；push 由用户请求。
 - 终审：执行 `ts800x-build` 强制 Rebuild，再执行 `ts800x-final-reviewer`，输入含 diff、build、
-  依赖报告、R01-R29 合规、硬件 PASS/PENDING。
+  依赖报告、R01-R30 合规、硬件 PASS/PENDING。
 - 阻断项为零且证据完整才交付；有待硬件项时结论只能是 `PASS_WITH_PENDING_HARDWARE`，不得写"功能正常"。
 
 ## 8. 项目状态

@@ -8,7 +8,7 @@ This standalone DSH plugin is the authoritative workflow package for its install
 
 1. `workflow.manifest.json`: skill inventory, hooks and execution-level metadata.
 2. `WORKFLOW.md`: task routing, development loops, evidence and delivery process.
-3. `RULES/CODING_STANDARD.md`: authoritative R01-R29 coding rules and applicability matrix.
+3. `RULES/CODING_STANDARD.md`: authoritative R01-R30 coding rules and applicability matrix.
 4. `RULES/REVIEW_CHECKLIST.md`: final review checklist.
 5. `cordis.patch.yml`: DSH preset and host composition.
 
@@ -35,13 +35,15 @@ Identify the actual chip, exact SDK version, toolchain and board configuration b
 - R28: record actual RAM use and verify linker/map placement, retained regions and sleep configuration. Do not assume a universal 16K/24K boundary or enable a retention macro without checking the target.
 - R29: SDK 1.x requires -O1 without per-file optimization overrides. SDK 2.0 has no universal fixed optimization level. Shared-variable visibility and concurrency safety apply to all versions; after optimization changes, Rebuild and inspect actual compiler flags.
 
+R30 is mandatory for every application build (debug, test, customer validation and production): enable hardware WDT, feed only after scheduler/task health checks, never feed unconditionally from an ISR, coordinate sleep/Flash/OTA with bounded progress, and verify watchdog reset by controlled fault injection. No test or production configuration may disable or bypass WDT.
+
 Apply R12-R16 as written: ISR logging may be added when needed for debugging after timing review; ISR work and hardware waits must be bounded; ISR code must not perform Flash erase/write or unbounded blocking; application memory must have explicit bounds and ownership. Device LOG strings use printable ASCII.
 
 ## L1 / L2 / L3
 
 - L1 — daily development: make the smallest justified change, run targeted risk checks and build 0/0; flash/OTA only when authorized and stop at the user's requested endpoint.
 - L2 — module completion: add APP/static/code-quality checks, a second 0/0 Rebuild, dependency analysis and functional regression evidence.
-- L3 — formal delivery: perform the full applicable R01-R29 review, fresh Rebuild, dependency/regression evidence and independent `ts800x-final-reviewer` review.
+- L3 — formal delivery: perform the full applicable R01-R30 review, fresh Rebuild, dependency/regression evidence and independent `ts800x-final-reviewer` review.
 
 High-risk protocol, ISR, Flash, sleep-state, shared-state or public-interface changes require targeted checks regardless of level. Do not run automatic multi-round test/fix/flash loops unless the user explicitly authorizes that workflow. Do not repeat confirmed decisions or claim a check passed if it was not run.
 

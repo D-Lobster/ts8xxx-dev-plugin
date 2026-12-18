@@ -1,6 +1,12 @@
 # 更新日志
 
-版本号与本插件 `workflow.manifest.json` 的 `workflow_version` 保持一致。
+版本号与本插件 workflow.manifest.json 的 workflow_version 保持一致.
+
+## v2.2.10
+
+- 新增 R30：所有 TS8XXX 应用固件（调试、测试、客户验证、量产）必须启用硬件 WDT，禁止测试配置关闭或绕过。
+- 明确健康检查后喂狗、禁止 ISR 无条件喂狗、休眠/Flash/OTA 有界协同、复位原因诊断及故障注入验证要求。
+- 同步编码规范 Skill、工作流、GPT/DSH 入口和最终审查清单。
 
 ## v2.2.8
 
