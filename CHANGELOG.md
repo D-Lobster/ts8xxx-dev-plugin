@@ -1,6 +1,19 @@
 # 更新日志
 
-版本号与本插件 `workflow.manifest.json` 的 `workflow_version` 保持一致。
+版本号与本插件 workflow.manifest.json 的 workflow_version 保持一致.
+
+## v2.2.11
+
+- R30 保留所有构建必须开启硬件 WDT 的规则，不附加项目策略文件、专项脚本或交付门禁。
+- 新增 FAQ 2.14：Notify 长包资源耗尽导致 supervision timeout 后 GAPEVT_DISCONNECTED 不分发、ADV 不恢复的现场案例。
+- 在 ts800x-faq 中增加症状匹配与自动推荐规则：核实目标 SDK errno、共享 BLE buffer pool、ACL TX 与 HCI Disconnect Complete 事件路径后，优先建议在现有 userSimpleProfile_Notify（或等价公共 Notify 入口）内做资源 admission control 和非阻塞退避；无需新增自定义 .h/辅助函数。
+- 明确 -EAGAIN pending 数据保留、禁止忙等/丢包/伪造断连事件；V1.6.4 参数仅为现场案例验证起点，不跨 SDK 直接套用。
+- 在 ts800x-sdk-bug-reference 中补充案例交叉索引，并明确该应用层 workaround 不等于通用 ROM 缺陷结论。
+
+## v2.2.10
+
+- 新增 R30：所有 TS8XXX 应用固件（调试、测试、客户验证、量产）必须启用硬件 WDT，禁止测试配置关闭或绕过。
+- 同步编码规范 Skill、工作流、GPT/DSH 入口和最终审查清单。
 
 ## v2.2.8
 

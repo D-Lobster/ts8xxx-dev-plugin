@@ -1,6 +1,6 @@
 # TS8XXX 系列开发插件 · DeepSeek Harness
 
-将 TS8XXX BLE 固件开发工作流接入 DeepSeek Harness（DSH）。插件提供「TS8XXX 系列开发」Agent Preset，以及 27 个随包技能、R01-R29 编码规范、L1/L2/L3 执行流程和正式交付审查。
+将 TS8XXX BLE 固件开发工作流接入 DeepSeek Harness（DSH）。插件提供「TS8XXX 系列开发」Agent Preset，以及 27 个随包技能、R01-R30 编码规范、L1/L2/L3 执行流程和正式交付审查。
 
 **当前支持范围：TS8001 / TS8100，SDK 1.x / 2.0.x。** 规则按实际芯片、SDK 版本和板级配置选择，不把 SDK 1.x 专属规则套用到 SDK 2.0。
 
@@ -17,11 +17,15 @@
 - easyeda-schematic-design Skill: EasyEDA schematic drawing, netlist validation and save/reload review.
 - 新增独立 `ts-link-pro-programmer` 技能：TS-LINK Pro USB HID 枚举、CMSIS-DAP 信息读取和 0x51 目标芯片 ID 只读探测；烧录/擦除协议仍待进一步验证。
 - 统一有线烧录授权：明确调试中重新下载固件时默认包含整片擦除，覆盖 J-Link、UART RTS 和手动 RESET；只探测/只读不擦除，BLE OTA 保持独立策略。
-- 同步 2026-12-02 的工作流源码：更新 L1/L2/L3、R01-R29 条件适用规则及技能内容。
+- 同步 2026-12-02 的工作流源码：更新 L1/L2/L3、R01-R30 条件适用规则及技能内容。
 - 明确 R20 / R22 / R27 / R28 / R29 的芯片和 SDK 适用边界。
 - UART 仅保留 RTS 硬件复位自动烧录，以及手动 RESET 进入 ROM Bootloader；不再提供 A0/A1 + Magic Key 软件复位、BREAK 唤醒和 MCU 解析器示例。
 - DSH 插件管理器/市场安装通过 `customSkillDirs` 自动发现包内技能；ZIP 安装脚本则使用 Junction 链接。两条路线二选一，避免重复列出技能。
 - ChatGPT 远程开发仅使用 Chengxu Desktop Agent；连接不可用或能力不足时报告 BLOCKED，不切换其他执行器，见 [GPT_REMOTE.md](GPT_REMOTE.md)。
+
+## R30 硬件 WDT
+
+所有 TS8XXX 应用固件（TS8001 / TS8100，SDK 1.x / 2.0.x）在调试、测试、工厂、客户验证和量产配置中都必须启用硬件 WDT。使用目标 SDK 的初始化和喂狗接口，禁止通过宏、构建配置或运行模式关闭或绕过。核对实际启动路径；未开启时在授权的应用范围内补上，不把配置声明当成已经启用。
 
 ## 安装
 
@@ -91,7 +95,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 - R28：依据实际 RAM、linker/map、保留区和休眠配置核验，不假定固定 16K/24K。
 - R29：SDK 1.x 强制 -O1 且无单文件优化覆盖；SDK 2.0 不设统一优化等级。共享变量并发安全适用于所有版本。
 
-完整规则见 [RULES/CODING_STANDARD.md](RULES/CODING_STANDARD.md)，流程见 [WORKFLOW.md](WORKFLOW.md)。
+完整规则见 [RULES/CODING_STANDARD.md](RULES/CODING_STANDARD.md)；研发流程见 [WORKFLOW.md](WORKFLOW.md)。
 
 ## GPT 远程开发
 
@@ -106,7 +110,7 @@ npm run check:plugin
 npm run test:app-audit
 ```
 
-- `check:plugin`：检查版本一致性、27 个随包技能、hooks、R01-R29、清单路径和包文件。
+- `check:plugin`：检查版本一致性、27 个随包技能、hooks、R01-R30、清单路径和包文件。
 - `test:app-audit`：运行 APP 静态扫描器的正向/反向样例测试。
 - APP 扫描结果是静态候选项，不是自动 PASS；需人工复核。
 
@@ -119,8 +123,13 @@ npm run test:app-audit
 | `workflow.manifest.json` | 版本、技能、hooks、执行等级和宿主映射 |
 | `AGENTS.md` / `WORKFLOW.md` | DSH 会话规则与开发流程 |
 | `GPT_REMOTE.md` | ChatGPT + Chengxu Desktop Agent 远程开发接入说明（唯一 Windows 执行通道） |
-| `RULES/` | R01-R29 编码规范和终审清单 |
+| `RULES/` | R01-R30 编码规范和终审清单 |
 | `TEMPLATES/` | PROGRESS / TODO / MEMORY 模板 |
 | `_hook_skills/` | 27 个技能及其脚本、参考资料 |
 | `scripts/` | 插件一致性检查和 APP 审计工具 |
 | `install.ps1` | 独立安装、校验和卸载脚本 |
+
+
+## BLE Notify 断连异常 FAQ
+
+Notify 长包连续发送出现 `-12`，主机突然失联后不进入 `GAPEVT_DISCONNECTED` 且广播不恢复时，先检索 FAQ 2.14。确认目标 SDK 的错误码、共享内存池和 HCI 断连事件路径后，优先在现有 `userSimpleProfile_Notify()` 内增加资源保护；不要求新增自定义头文件。返回 `-EAGAIN` 时必须保留待发送数据并非阻塞重试，不能跨 SDK 直接复制 V1.6.4 参数。

@@ -1,7 +1,7 @@
 # TS8XXX DSH Plugin Workflow
 
 本文件是 TS8XXX DSH 独立插件的统一流程规范。规则细节见
-RULES/CODING_STANDARD.md（R01-R29）；宿主入口见 README.md 与 GPT_REMOTE.md。
+RULES/CODING_STANDARD.md（R01-R30）；宿主入口见 README.md 与 GPT_REMOTE.md。
 
 ## 1. 边界
 
@@ -15,6 +15,9 @@ RULES/CODING_STANDARD.md（R01-R29）；宿主入口见 README.md 与 GPT_REMOTE
 
 ISR、阻塞、动态内存、Flash、LOG ASCII 等硬性红线见 `RULES/CODING_STANDARD.md` R12-R29。
 
+## Mandatory WDT
+
+R30: Enable the hardware WDT in every TS8XXX application firmware build (debug, test, factory, customer validation, and production). Use the target SDK initialization and feed APIs. No macro, build configuration or runtime mode may disable or bypass it. Verify the actual startup path and, if missing, enable it in the authorized application scope.
 ## 2. 任务入口与自动分级（W02-W10）
 
 开发等级、执行终点、正式交付相互独立。用户意图优先，不将分级等同于自动烧录或闭环授权。
@@ -27,7 +30,7 @@ ISR、阻塞、动态内存、Flash、LOG ASCII 等硬性红线见 `RULES/CODING
 
 AI 按实际影响和风险自动选级，不按行数、不要求用户手选。L1 若涉及 BLE 协议、ISR 时序、Flash、休眠状态机、公共接口或多模块风险，升级 L2；跨架构升级 L3。单独查看、讨论、编译、烧录、OTA、抓日志、测功耗、审查等直接调用相应工具，不启动额外开发流程。用户已明确的需求、授权和方案不重复确认；只有需求冲突、核心行为/硬件映射未确定、非例行破坏性操作或缺关键安全信息才询问。**例外：用户明确要求调试且本次流程需要重新下载固件，或明确要求固件烧录时，默认包含整片 Flash 擦除，这是已授权的常规烧录步骤，不得因整片擦除再次询问；J-Link、UART RTS、UART 手动 RESET 均按目标芯片执行整片擦除，BLE OTA 继续使用独立 OTA 策略。** 用户明确要求只探测/只读时不得擦除。Git 提交/推送/发布仍需授权。
 
-先从工程配置、实际 SDK 版本说明、头文件及范例核实芯片/版本/工具链；TS8001/TS8100 × SDK 1.x/2.0.x 执行相应 R01-R29。未知版本不得猜测或套用专属规则；SDK 只读，不复制内部源码。
+先从工程配置、实际 SDK 版本说明、头文件及范例核实芯片/版本/工具链；TS8001/TS8100 × SDK 1.x/2.0.x 执行相应 R01-R30。未知版本不得猜测或套用专属规则；SDK 只读，不复制内部源码。
 
 ### 已有项目与文档
 
@@ -111,15 +114,19 @@ RAM/运行状态的睡眠唤醒；PPK2 供电命令成功也只证明命令已�
 `log_analyze.py` 把 ERROR/FAIL/WARN/空日志判为失败。日志通过只证明文本可观测；
 LED/按键/马达等仍需人工观察。
 
-## 7. Git 与独立正式交付
+## 7. R30 硬件 WDT
 
-正式交付独立于 L1/L2/L3；明确要求客户正式版本才执行完整交付，不因普通开发或复制测试固件自动启动。按实际变更范围审核，完整最终 Rebuild、依赖、质量、适用 R01-R29、功能回归及终审，核实芯片/SDK/版本/HEX/BIN/OTA 产物与说明。旧项目历史证据未绑定当前版本不得直接用于交付。
+所有 TS8XXX 应用固件（TS8001 / TS8100，SDK 1.x / 2.0.x）在调试、测试、工厂、客户验证和量产配置中都必须启用硬件 WDT。使用目标 SDK 的初始化和喂狗接口，禁止通过宏、构建配置或运行模式关闭或绕过。核对实际启动路径；未开启时在授权的应用范围内补上，不把配置声明当成已经启用。
+
+## 8. Git 与独立正式交付
+
+正式交付独立于 L1/L2/L3；明确要求客户正式版本才执行完整交付，不因普通开发或复制测试固件自动启动。按实际变更范围审核，完整最终 Rebuild、依赖、质量、适用 R01-R30、功能回归及终审，核实芯片/SDK/版本/HEX/BIN/OTA 产物与说明。旧项目历史证据未绑定当前版本不得直接用于交付。
 
 - 默认功能分支；直接在 `main`/`master` 需用户授权。
 - Commit：`feat|fix|refactor|docs|chore|test: <summary>`。`git add` 限定路径。
 - 提交前需新鲜构建 + 模块验证；push 由用户请求。
 - 终审：执行 `ts800x-build` 强制 Rebuild，再执行 `ts800x-final-reviewer`，输入含 diff、build、
-  依赖报告、R01-R29 合规、硬件 PASS/PENDING。
+  依赖报告、R01-R30 合规、硬件 PASS/PENDING。
 - 阻断项为零且证据完整才交付；有待硬件项时结论只能是 `PASS_WITH_PENDING_HARDWARE`，不得写"功能正常"。
 
 ## 8. 项目状态
@@ -131,3 +138,8 @@ PROGRESS.md   TODO.md   MEMORY.md   context/   reports/   logs/
 ```
 
 按等级与实际需要维护；L1 不强制建档。声称已交接或正式完成时，所需证据必须存在且可解析。
+
+
+## Notify 长包断连故障的 FAQ 路由
+
+遇到 Notify 长包/连续发送返回 `-12`，Central 突然断电或无线失联，supervision timeout 后未进入 `GAPEVT_DISCONNECTED`、ADV 不恢复且 UART 仍运行时，必须检索 `ts800x-faq` 的 FAQ 2.14。先核对目标 SDK 的 errno、共享 BLE buffer pool、ACL TX 与 HCI Disconnect Complete 事件分发；证据匹配后，优先建议在现有 `userSimpleProfile_Notify()`（或等价公共 Notify 入口）内完成连接/MTU/pool/ACL/非阻塞退避保护，不要求新增自定义 `.h` 或辅助函数。上层必须保留 `-EAGAIN` 对应的 pending 数据，禁止忙等或丢弃。V1.6.4 案例参数不得跨 SDK 直接套用，按 FAQ 2.14 重新核实。

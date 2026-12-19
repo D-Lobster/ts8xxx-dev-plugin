@@ -65,3 +65,8 @@ description: Check legacy candidate TS800X SDK defects against the target SDK ve
 
 报告必须给出候选项、当前版本证据、反证、复现状态、结论级别和下一步。若只有症状相似，写“命中历史候选，尚未确认”，不得写“SDK 已知缺陷导致”。
 
+
+
+### Notify 长包导致 supervision timeout 后 GAP 断连事件不分发（TS8001 SDK V1.6.4 现场案例）
+
+症状：连续长 Notify 返回 `-12`，Central 突然失联后 supervision timeout 到期，LL 已超时但 Host 仍 connected，`GAPEVT_DISCONNECTED` 不触发、ADV 不恢复，而 UART/MCU 主循环仍运行。该案例在 TS8001 SDK V1.6.4 独立双板范例中确认与共享动态内存池紧张、HCI 控制事件无法分配相关；归类为应用发送资源管理可规避的案例，不直接归咎为所有版本的 SDK ROM 缺陷。排查及修复入口见 `ts800x-faq` FAQ 2.14。必须按当前 SDK 重新核实 errno、pool 变量/布局、HCI 事件分发和调用上下文；不可直接复制 V1.6.4 的阈值。

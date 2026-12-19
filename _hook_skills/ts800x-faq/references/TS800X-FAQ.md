@@ -94,6 +94,8 @@
 | 81 | [各 BLE 例程分别实现什么功能？](#q8-各-ble-例程分别实现什么功能) | 2.13 |
 | 82 | [如何检测 BLE 是否因环境干扰而卡死？](#q6-如何检测-ble-是否因环境干扰而卡死) | 2.11 |
 | 83 | [GPIO2 能用作 PWM 输出吗？](#q8-gpio2-能用作-pwm-输出吗) | 2.8 |
+| 84 | [OTA 期间 MTU 重复变更与 iOS 兼容性？](#q7-ota-期间-mtu-重复变更与-ios-兼容性) | 2.10 |
+| 85 | [Notify 长包资源耗尽导致监督超时后不恢复广播？](#214-notify-长包资源耗尽导致监督超时后不恢复广播现场案例) | 2.14 |
 
 ---
 
@@ -298,6 +300,7 @@ userSimpleProfile_Notify(0xFF02, data, sizeof(data));
 - 默认 MTU = 23 字节（BLE 4.x）
 - 可通过 `tsBle_ExchangeMtuReq()` 协商更大 MTU
 - 实际吞吐量取决于连接间隔 × MTU × 物理层速率
+- 遇到 OTA 失败时，可排查同一连接重复 MTU 交换及 iOS 协商与分包时序（非代码审核项），见 [2.10 Q7](#q7-ota-期间-mtu-重复变更与-ios-兼容性)。
 
 #### Q8: BLE 从机连接后自动断开？
 
@@ -867,6 +870,7 @@ SDK 提供 4 个例程：`spi_master_polling`、`spi_master_it`、`spi_slave_pol
 | Q4 | [Flash 布局？](#q4-flash-布局是怎样的) |
 | Q5 | [Bootloader 确认？](#q5-如何确认-bootloader-已正确烧录) |
 | Q6 | [OTA 校验失败 / 流程中断（finish_ind 空指针）？](#q6-ota-完整性校验失败--流程中断finish_ind-空指针) |
+| Q7 | [OTA 期间 MTU 重复变更与 iOS 兼容性？](#q7-ota-期间-mtu-重复变更与-ios-兼容性) |
 
 #### Q1: TS800X Flash 如何读写？
 
@@ -937,6 +941,30 @@ fota_params.finish_ind.integrity_checking_result = ts_fota_svc_digest_check();  
 
 > 影响范围：该示例在 SDK 1.4.0～1.6.x 及大量客户工程中被沿用。详细证据与排查顺序见
 > `ts800x-sdk-bug-reference` 技能的「已确认缺陷」章节。
+
+#### Q7: OTA 期间 MTU 重复变更与 iOS 兼容性？
+
+**记录日期：2026-12-18｜来源：TS800X SDK 1.x 客户工程现场反馈**
+
+**适用范围：仅作为 OTA 失败、升级中断或 iOS OTA 异常时的专项排查线索，不属于代码审核、编码规范或交付强制检查项。正常 OTA 工程不因存在 MTU 设置或多次回调而判定不合格，也不因此要求修改代码。只有实际 OTA 失败且日志/抓包支持该线索时，才进行针对性分析和修复。**
+
+**现象**：同一 BLE 连接内两次变更 MTU 会导致 OTA 失败。iPhone/iOS 升级时尤其要注意连接后的 MTU 设置、交换时序和最终生效值。
+
+**状态**：现场已报告该现象；具体适用版本、空口交换次数、协议栈根因和补丁回归待验证，不作为所有 SDK 或 iOS 机型的通用缺陷。
+
+**OTA 失败且确认与 MTU 有关时的处理建议（非强制审核项）**：
+
+1. 同一连接的普通 ATT bearer 避免重复主动发起 MTU Exchange。若手机已发起交换，不再由设备重复申请；禁止在 OTA 入口、服务发现回调或定时任务中重复申请。
+2. OTA START 前确认 MTU 与实际写入能力稳定，按实际生效 MTU 分包，不能用本地请求值或上一连接的 MTU。未交换时按默认 MTU 23 的实际能力处理；若不满足 OTA 协议要求则提示并重新连接。
+3. OTA 期间冻结分包参数，不主动重新协商 MTU。普通 ATT Write Request/Command 的 value 上限为 MTU - 3，还应扣除 OTA 协议包头并受客户端实际允许写入长度限制。
+4. **iOS 特别注意**：不要假设 iPhone 的 MTU 固定为某个数值；避免设备主动申请与 iOS 自身交换流程重叠，等待有效长度稳定再启动 OTA。
+5. 断连时清除 MTU 协商状态和 OTA 分包参数，重连后重新判断。OTA 中实际 MTU 若非预期变化，安全终止本轮升级并重连重试，不按旧长度继续写入。
+
+**排查与回归**：
+
+- RTT 记录连接标识、MTU 请求发起方、请求值/响应值/实际生效值、回调时间、OTA START、数据包长度、Sector ACK、完整性响应和断开原因。默认 MTU 23 初始化通知不等于成功 Exchange；两条 MTU 日志也不一定代表两次实际交换，需 ATT 抓包确认。
+- 对比 iOS/Android 单次正常协商与重复变更场景；同时检查双角色扫描及休眠状态，避免误判根因。
+- 验收：完整传输、所有 Sector ACK 有效、完整性校验通过、FINISH 完成、重启后版本/功能正常；验证断连重连后可再次 OTA。
 
 ---
 
@@ -1191,3 +1219,51 @@ GPIO0(SWCLK) 和 GPIO1(SWDIO) 切换为 GPIO 后将丢失 SWD。解决方案：
 | 版本发布说明 | `release_note.txt` |
 
 *本文档基于 TS800X SDK V1.5.1 整理。如有新增问题请更新本文档。*
+
+---
+
+## 2.14 Notify 长包资源耗尽导致监督超时后不恢复广播（现场案例）
+
+**适用症状**：Peripheral 连续发送较大 GATT Notify；Central 突然断电/失联；Notify 返回 `-12`；supervision timeout 后没有进入 `GAPEVT_DISCONNECTED`，ADV 未恢复；UART/其他 MCU 业务仍运行。
+
+**现场基线**：TS8001 SDK V1.6.4。该版本头文件确认 `-12` 对应 `-ENOMEM`。双板实验发现 Notify 数据与 HCI 控制事件可能共用动态缓冲池；长包持续占用内存时，HCI Disconnect Complete 事件可能无法分配/分发，造成 LL 已超时、Host 仍 connected、断连回调未执行、广播不恢复的故障链。
+
+> 本条是 TS8001 SDK V1.6.4 独立范例的现场案例，不是所有 TS8XXX/SDK 版本的通用根因。必须在目标 SDK 重新核实 errno、内存池实现和 HCI 事件链。
+
+### 诊断顺序
+
+1. 在目标 SDK errno 头文件确认 `-12` 的实际定义，不能凭经验认定。
+2. 找到真实 Notify 公共入口，记录 payload、MTU、调用频率和 ACL TX 在途数量。
+3. 采集失联前、监督超时附近、超时后的共享内存池总量/已分配量、ACL TX 和 HCI EVT 缓冲占用。
+4. 对照 LL 状态、Host 连接状态、HCI Disconnect Complete 编码/分发、`GAPEVT_DISCONNECTED` 和 ADV enable 调用链。
+5. 确认错误处理没有 while 忙等，且 `tsBle_Loop()` 仍持续运行。
+6. A/B 最小复现：长 Notify 压力下让 Central 突然硬复位/无线失联，不发送 LL_TERMINATE_IND，观察断连事件和广播恢复。
+
+### 应用层首选修复
+
+若证据确认 Notify 长包耗尽共享 BLE 动态内存，优先在现有 `userSimpleProfile_Notify()`（或目标工程等价公共 Notify 入口）内增加资源 admission control。**可直接在一个现有函数内完成，不要求新增自定义 .h 或辅助函数。**
+
+1. **连接检查**：拒绝无效/已失效连接句柄。
+2. **MTU/数据边界检查**：校验 data 指针及 `len <= mtu - 3`。
+3. **共享内存池检查**：只读当前 SDK 已核实的 pool total/allocated 计数，按实际分配开销估算需求，为 HCI/control 事件预留空间。
+4. **ACL TX 在途限制**：核实计数定义和数组下标后限制未完成 TX 数量。
+5. **失败退避**：真实 `-ENOMEM` 后采用有界非阻塞退避；资源暂时不足返回 `-EAGAIN`，禁止原地忙等。
+
+保留原有 Notify 参数初始化和 `tsBleSlave_Notify_ViaNtfParam()` 发送流程。使用 SDK 自带头文件，不为单一入口额外增加自定义 guard header。
+
+**上层配套要求**：`-EAGAIN`/`-ENOMEM` 表示本次未成功入队；上层必须保留 pending 数据，在后续 BLE 主循环时机重试或按业务语义合并。不得丢弃数据或 while 忙等。所有 Notify 发送路径都必须经过保护入口。
+
+### 参数与风险边界
+
+- 不要在未核实目标 SDK 前硬编码 `g_buf_pool_wl`、`g_buf_alloced_wl`、`bt_buf_cnt_info` 或其下标/语义。
+- V1.6.4 案例采用的 128 words 事件预留、每份估算额外 64B、ACL TX 在途上限 2、20ms 退避，仅为该实验起点，不是 SIG 规范或跨 SDK 固定值。
+- 检查调用是否来自 ISR/并发上下文；共享计数读取与发送提交之间可能存在竞态。只有确认调用串行化，才能直接采用简单读取式 admission check。
+- 不要吞掉 -ENOMEM、伪造断连事件、强行 enable ADV 或擅自清理协议栈连接句柄。
+- 本案例中 BBTIME/MCU 主循环仍运行，不能误判为 BBTIME 停振。
+- 长期 SDK 方案应评估 HCI/control buffer 与业务 ACL 缓冲隔离/保留。
+
+### 验收标准
+
+每轮确认：主机无协议终止突然失联 → supervision timeout → 真实 `GAPEVT_DISCONNECTED` / reason 0x08 → 连接资源清理 → ADV enable → 重连 → 新连接重新订阅并收到有效 Notify。记录耗时、错误数、pool 水位、重连和数据接收；Peripheral 不得靠自身复位恢复。另验证 `-EAGAIN` 时 pending 数据最终按业务语义送达。
+
+**结论级别**：`APPLICATION_WORKAROUND_VALIDATED_ON_TS8001_SDK_1.6.4_REFERENCE_EXAMPLE`。本案例在 SDK V1.6.4 独立双板范例验证；采用主机 RTS 硬复位模拟无线失联，最终中文注释版额外复测 3/3。不是客户 APP 集成验收，也不等于真实物理断电测试。

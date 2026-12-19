@@ -1,6 +1,6 @@
 {
   "name": "ts8xxx-dev-plugin",
-  "version": "2.2.9",
+  "version": "2.2.11",
   "type": "module",
   "main": "./index.js",
   "exports": {
