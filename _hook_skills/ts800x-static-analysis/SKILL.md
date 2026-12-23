@@ -26,8 +26,8 @@ description: TS800X 应用代码静态分析与复杂度/MISRA 合规审查（�
 5. 白名单项：硬件时序、ISR、协议帧、状态分发、已核验 SDK 序列（对齐 R24 例外）——记录理由，
    不机械改写。
 6. 引脚能力/外设冲突（阻断项）：
-   - **仅 TS8100：GPIO2 禁止用作 PWM 输出**——GPIO2 没有 PWM 复用通道，配置为 PWM 会导致
-     **系统复位**（FAQ 2.8 Q8）。在实际应用目录检索 GPIO2 与 PWM/定时器配置，核实目标为 TS8100 且确实使用 PWM 才判违规：
+   - **仅 TS8001：GPIO2 禁止用作 PWM 输出**——GPIO2 没有 PWM 复用通道，配置为 PWM 会导致
+     **系统复位**（FAQ 2.8 Q8）。在实际应用目录检索 GPIO2 与 PWM/定时器配置，核实目标为 TS8001 且确实使用 PWM 才判违规：
      `rg -n "GPIO2" <actual-application-root> -g "*.c" -g "*.h"` 后再人工核对 PWM/Timer 配置语义。
    - GPIO0/GPIO1（SWCLK/SWDIO）被改作 GPIO/PWM 时，确认 SWD 调试已确认放弃。
 

@@ -89,7 +89,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 
 先识别芯片和 SDK，再选择规则：
 
-- R20：GPIO2 禁止 PWM 仅适用于 TS8100。
+- R20：GPIO2 禁止 PWM 仅适用于 TS8001，TS8100 不适用该禁令。
 - R22：统一多速率时基适用于 SDK 1.x；SDK 2.0 按自身架构处理。
 - R27：BBTIME 存活检测仅对启用 BLE 的 SDK 1.x 工程强制。
 - R28：依据实际 RAM、linker/map、保留区和休眠配置核验，不假定固定 16K/24K。

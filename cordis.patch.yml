@@ -63,7 +63,7 @@
                 开发测试烧录不强制 Gate，但写入工具必须做地址/范围/verify 校验。
 
                 适用规则（R01-R29）：先识别芯片和实际 SDK，查本地 SDK 说明和范例；SDK 只读，应用目录按工程。ISR 日志按需，禁止 ISR Flash 擦写和阻塞，应用内存有界，必要硬件等待有界，LOG ASCII。
-                R20 GPIO2 禁 PWM 仅 TS8100；R22 统一时基、R27 BLE BBTIME 仅 SDK 1.x；R23 不跨页，优先四字节对齐；R28 按目标 RAM/map/保留区；R29 SDK 1.x 强制 -O1 无单文件覆盖，SDK 2.0 不限等级，必要时参考范例。共享变量并发安全通用，改优化配置后 Rebuild 核对实际参数。
+                R20 GPIO2 禁 PWM 仅 TS8001；R22 统一时基、R27 BLE BBTIME 仅 SDK 1.x；R23 不跨页，优先四字节对齐；R28 按目标 RAM/map/保留区；R29 SDK 1.x 强制 -O1 无单文件覆盖，SDK 2.0 不限等级，必要时参考范例。共享变量并发安全通用，改优化配置后 Rebuild 核对实际参数。
                 编译需 0 Error / 0 Warning 且产物新鲜非空；无真机日志不得声称硬件成功，
                 无硬件时写结构化 [待硬件验证]（含测试步骤与验收标准）；
                 状态写入目标项目 PROGRESS.md/TODO.md/MEMORY.md/context/，交接用 context/handoffs/；

@@ -29,7 +29,7 @@ This standalone DSH plugin is the authoritative workflow package for its install
 
 Identify the actual chip, exact SDK version, toolchain and board configuration before applying version-specific rules. Do not treat one SDK generation's behavior as universal.
 
-- R20: the GPIO2 PWM prohibition applies only to TS8100; do not apply it to TS8001.
+- R20: the GPIO2 PWM prohibition applies only to TS8001; do not apply it to TS8100.
 - R22: the unified multi-rate timebase requirement applies to SDK 1.x. SDK 2.0 follows its actual architecture.
 - R27: BBTIME liveness detection is mandatory only for BLE-enabled SDK 1.x applications. Do not transplant the old mechanism into SDK 2.0 without evidence.
 - R28: record actual RAM use and verify linker/map placement, retained regions and sleep configuration. Do not assume a universal 16K/24K boundary or enable a retention macro without checking the target.

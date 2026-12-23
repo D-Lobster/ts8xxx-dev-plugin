@@ -749,7 +749,7 @@ ADC 采用延迟初始化——首次需要采样时才初始化，避免与 BLE
 
 1. GPIO 复用功能设为 AF=7：`ts800x_LL_Gpio_Set_Func(PIN, 7)`
 2. Timer 使能：`ts800x_LL_Timer_State_Set(TIMER, ENABLE)`
-3. 检查 GPIO 是否冲突或不支持 PWM（GPIO0/1 为 SWD 引脚；**TS8100 GPIO2 不支持 PWM，配置会导致系统复位**，见 Q8）
+3. 检查 GPIO 是否冲突或不支持 PWM（GPIO0/1 为 SWD 引脚；**TS8001 GPIO2 不支持 PWM，配置会导致系统复位**，见 Q8）
 4. 互补输出需额外使能：`timer_pwm0n100_en = ENABLE`
 
 #### Q2: PWM 频率/占空比如何计算？
@@ -805,15 +805,15 @@ TimerClock = 24MHz / Divider
 
 #### Q8: GPIO2 能用作 PWM 输出吗？
 
-**仅针对 TS8100：不能，且会导致系统复位。** TS8001 不套用该禁令，以目标资料为准。 GPIO2 没有复用到任何定时器 PWM 通道，把 GPIO2 配置为
+**仅针对 TS8001：不能，且会导致系统复位。** TS8100 不套用该禁令，以目标资料为准。 GPIO2 没有复用到任何定时器 PWM 通道，把 GPIO2 配置为
 PWM（如 `ts800x_LL_Gpio_Set_Func(GPIO2, 7)` 并启动对应定时器）会引起系统复位，
 而不是简单的"无波形"。
 
 - 需要 PWM 时请改用支持 PWM 的引脚（参考 Q4 互补输出表与目标 SDK 的 pinmux 表）。
-- GPIO2 可正常用作其他功能，如 ADC 采样通道（`ADC_CH_GPIO2`）和低功耗唤醒
+- TS8001 GPIO2 可正常用作其他功能，如 ADC 采样通道（`ADC_CH_GPIO2`）和低功耗唤醒
   （`TS_GPIO_nWAKEUP_MASK = 0x4`）。
-- 出现**不明原因系统复位**且代码中有 GPIO2 的 PWM 配置时，优先怀疑本条目。
-- 排查"PWM 无波形"时若使用的是 GPIO2，直接换引脚，不要再查定时器配置。
+- 出现**不明原因系统复位**且目标为 TS8001、代码中有 GPIO2 的 PWM 配置时，优先怀疑本条目。
+- 排查"PWM 无波形"时若目标为 TS8001 且使用的是 GPIO2，直接换引脚，不要再查定时器配置。
 
 ---
 

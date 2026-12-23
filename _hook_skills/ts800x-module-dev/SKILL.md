@@ -18,7 +18,7 @@ description: TS800X L2 独立模块设计、实现与工程集成。日常按用
 2. 搜索目标项目已集成和可复用模块；可复用则优先复用。
 3. 搜索 SDK examples 和 `ts800x-code-reader`，核对真实 API 与已知缺陷。
 4. 定义最小 `.h` 接口；实现直接逻辑，不增加单调用者 wrapper、回调链或未来抽象。
-5. 遵循实际芯片和 SDK 适用的 R01-R29。R12 ISR 日志按需；R20 GPIO2 PWM 禁令仅 TS8100；R22、R27 仅 SDK 1.x（R27 限 BLE）；R28 按实际 RAM/map/保留区；R29 SDK 1.x 强制 -O1，SDK 2.0 参考范例且无统一等级。所有环境遵共享变量并发安全；Flash 遵 R23 不跨页及优先四字节对齐。
+5. 遵循实际芯片和 SDK 适用的 R01-R29。R12 ISR 日志按需；R20 GPIO2 PWM 禁令仅 TS8001；R22、R27 仅 SDK 1.x（R27 限 BLE）；R28 按实际 RAM/map/保留区；R29 SDK 1.x 强制 -O1，SDK 2.0 参考范例且无统一等级。所有环境遵共享变量并发安全；Flash 遵 R23 不跨页及优先四字节对齐。
 6. 接入实际 SDK 调度和工程配置（Keil 时为 .uvprojx）；仅生成未调用的文件不算集成（见下方集成诊断）。
 7. 日常使用对应 build 工具初验；正式模块验证使用 workflow.ps1 verify-module，R28 按目标核实。
 8. 按需通过 JLink/UART/OTA 快速验证；开发测试烧录不强制 Gate，写入后必须 verify/完整性确认。
