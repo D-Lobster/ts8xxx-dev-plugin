@@ -837,10 +837,10 @@ PWM（如 `ts800x_LL_Gpio_Set_Func(GPIO2, 7)` 并启动对应定时器）会引�
 #### Q2: UART 波特率如何修改？
 
 ```c
-ts800x_HAL_UART_Init(UART0, 921600);  // 默认 921600
+ts800x_HAL_UART_Init(UART0, 921600);  // 历史示例，按目标 SDK 核对接口
 ```
 
-常用值：9600 ~ 921600。
+常用值：9600 ~ 921600。SDK 1.6.4 的 `ble_uart_transmit` 默认 115200，在 `uart0_init()` 中设置 `UART_Config.Init.BaudRate`。921600 接收丢字节见本节 Q5。
 
 #### Q3: I2C 通信失败？
 
@@ -857,6 +857,19 @@ ts800x_HAL_UART_Init(UART0, 921600);  // 默认 921600
 | 中断 | 数据量大、需后台传输 |
 
 SDK 提供 4 个例程：`spi_master_polling`、`spi_master_it`、`spi_slave_polling`、`spi_slave_it`。
+
+#### Q5: TS8001 在 BLE 连接时，921600 波特率透传偶发 UART RX 丢字节，怎么处理？
+
+**适用范围**：SDK 1.6.4 的 `ble_uart_transmit`，UART0、8N1、单字节中断接收。其他版本先核对 FIFO 和 HAL 回调行为。
+
+**现象与定位**：每 100 ms 连续发送 300 字节，BLE 连接间隔 15 ms 时可复现短包。原例程将接收阈值设为 FIFO 仅剩两个空位，单字节接收完成后关闭接收中断并进入回调。对照试验记录到 LSR.OE 硬件溢出。单改阈值仍有丢字节，尚未定位具体阻塞中断。
+
+**最小改法（C5）**
+
+1. 在工程使用的 `ts800x_hal_uart.c` 副本的 `UART_SetConfig()` 中，仅将 FCR 的 RT 字段从 0x03 改为 0x00，收到一个字节即触发。保留原厂 `UART_Receive_IT()`、初始化和主循环。
+2. 在 `uart_server.c` 的 `ts800x_HAL_Uart_RxCpltCB()` 中，先保存 HAL 已读出的 `uart_byte_rcv`，再循环检查 LSR.DR，每次从 RBR 读取一个字节并按序保存。FIFO 为空后再调用一次 `ts800x_HAL_Uart_IT_Receive()` 重新挂接单字节接收，检查返回值。避免在回调中打印、等待或发送 BLE 数据。连续流须评估中断执行上限。
+
+**验证边界**：按上述条件实测 5 分钟，3,000 包共 900,000 字节，回调记录与发送原文逐字节一致，无重新挂接失败或断连。仅验证到 UART 回调。原例程的 8 位长度会回绕，300 字节端到端透传需另行扩大接收和待发缓存、使用足够宽的长度字段、处理满缓冲并按有效 MTU 分包。复测时分别比对发送、回调和 BLE 主机数据。
 
 ---
 
