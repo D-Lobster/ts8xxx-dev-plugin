@@ -2,6 +2,10 @@
 
 版本号与本插件 workflow.manifest.json 的 workflow_version 保持一致.
 
+## 2.2.13
+
+- FAQ 2.9 Q5：增加 TS8001 SDK 1.6.4 透传 UART RX 921600 丢字节的排查、FIFO 接收回调修改及验证范围。
+
 ## v2.2.12
 
 - 修正 R20：GPIO2 禁止 PWM 仅适用于 TS8001（SDK 1.x / 2.0.x），TS8100 不套用该禁令，仍需核对实际引脚复用能力。
