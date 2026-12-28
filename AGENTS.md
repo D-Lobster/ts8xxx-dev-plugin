@@ -31,11 +31,11 @@ Identify the actual chip, exact SDK version, toolchain and board configuration b
 
 - R20: the GPIO2 PWM prohibition applies only to TS8001; do not apply it to TS8100.
 - R22: the unified multi-rate timebase requirement applies to SDK 1.x. SDK 2.0 follows its actual architecture.
-- R27: BBTIME liveness detection is mandatory only for BLE-enabled SDK 1.x applications. Do not transplant the old mechanism into SDK 2.0 without evidence.
+- R27: Require BBTIME only on BLE-enabled TS8001 SDK 1.x. Optional on TS8001 SDK 2.x. Never add BBTIME on TS8100.
 - R28: record actual RAM use and verify linker/map placement, retained regions and sleep configuration. Do not assume a universal 16K/24K boundary or enable a retention macro without checking the target.
 - R29: SDK 1.x requires -O1 without per-file optimization overrides. SDK 2.0 has no universal fixed optimization level. Shared-variable visibility and concurrency safety apply to all versions; after optimization changes, Rebuild and inspect actual compiler flags.
 
-R30: Enable the hardware WDT in every TS8XXX application firmware build (debug, test, factory, customer validation, and production). Use the target SDK initialization and feed APIs. No macro, build configuration or runtime mode may disable or bypass it. Verify the actual startup path and, if missing, enable it in the authorized application scope.
+R30: Only enable the SDK WDT macro (TS_EN_WDG) in all application builds. Leave initialization, feeding, timing and other code unchanged.
 
 Apply R12-R16 as written: ISR logging may be added when needed for debugging after timing review; ISR work and hardware waits must be bounded; ISR code must not perform Flash erase/write or unbounded blocking; application memory must have explicit bounds and ownership. Device LOG strings use printable ASCII.
 

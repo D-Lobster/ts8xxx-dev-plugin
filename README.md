@@ -25,7 +25,7 @@
 
 ## R30 硬件 WDT
 
-所有 TS8XXX 应用固件（TS8001 / TS8100，SDK 1.x / 2.0.x）在调试、测试、工厂、客户验证和量产配置中都必须启用硬件 WDT。使用目标 SDK 的初始化和喂狗接口，禁止通过宏、构建配置或运行模式关闭或绕过。核对实际启动路径；未开启时在授权的应用范围内补上，不把配置声明当成已经启用。
+所有 TS8XXX 应用构建仅开启 SDK 的 WDT 宏 TS_EN_WDG，已开启则不改。保持初始化、喂狗逻辑、时间参数和其他代码不变。
 
 ## 安装
 
@@ -91,7 +91,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 
 - R20：GPIO2 禁止 PWM 仅适用于 TS8001，TS8100 不适用该禁令。
 - R22：统一多速率时基适用于 SDK 1.x；SDK 2.0 按自身架构处理。
-- R27：BBTIME 存活检测仅对启用 BLE 的 SDK 1.x 工程强制。
+- R27：仅 TS8001 SDK 1.x 启用 BLE 时强制 BBTIME 检测。TS8001 SDK 2.x 不强制，TS8100 全版本不添加 BBTIME。
 - R28：依据实际 RAM、linker/map、保留区和休眠配置核验，不假定固定 16K/24K。
 - R29：SDK 1.x 强制 -O1 且无单文件优化覆盖；SDK 2.0 不设统一优化等级。共享变量并发安全适用于所有版本。
 

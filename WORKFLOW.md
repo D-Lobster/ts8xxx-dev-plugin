@@ -17,7 +17,7 @@ ISR、阻塞、动态内存、Flash、LOG ASCII 等硬性红线见 `RULES/CODING
 
 ## Mandatory WDT
 
-R30: Enable the hardware WDT in every TS8XXX application firmware build (debug, test, factory, customer validation, and production). Use the target SDK initialization and feed APIs. No macro, build configuration or runtime mode may disable or bypass it. Verify the actual startup path and, if missing, enable it in the authorized application scope.
+R30: Only enable the SDK WDT macro (TS_EN_WDG) in all application builds. Leave initialization, feeding, timing and other code unchanged.
 ## 2. 任务入口与自动分级（W02-W10）
 
 开发等级、执行终点、正式交付相互独立。用户意图优先，不将分级等同于自动烧录或闭环授权。
@@ -116,7 +116,7 @@ LED/按键/马达等仍需人工观察。
 
 ## 7. R30 硬件 WDT
 
-所有 TS8XXX 应用固件（TS8001 / TS8100，SDK 1.x / 2.0.x）在调试、测试、工厂、客户验证和量产配置中都必须启用硬件 WDT。使用目标 SDK 的初始化和喂狗接口，禁止通过宏、构建配置或运行模式关闭或绕过。核对实际启动路径；未开启时在授权的应用范围内补上，不把配置声明当成已经启用。
+所有 TS8XXX 应用构建仅开启 SDK 的 WDT 宏 TS_EN_WDG，已开启则不改。保持初始化、喂狗逻辑、时间参数和其他代码不变。
 
 ## 8. Git 与独立正式交付
 

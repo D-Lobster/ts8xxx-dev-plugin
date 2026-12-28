@@ -1012,7 +1012,7 @@ fota_params.finish_ind.integrity_checking_result = ts_fota_svc_digest_check();  
 
 ```c
 #define TS_EN_WDG   // 启用
-FEED_WTD(TS_FEED_WDG_TIME);   // 主循环喂狗，放 TS800X_SLEEP_CHECK 之前
+// R30 仅开启上述宏，保留原有初始化、喂狗逻辑和时间参数。
 ```
 
 #### Q4: Assert 框架如何使用？
@@ -1031,7 +1031,7 @@ ASSERT(len <= MAX_BUF_SIZE);
 
 #### Q6: 如何检测 BLE 是否因环境干扰而卡死？
 
-环境干扰（强电磁场、电源纹波、ESD 等）可能导致 BLE 基带定时器停振，BLE 协议栈卡死。可在主循环中加入 BLE 存活检测函数，发现异常后自动复位恢复：
+**R27 适用范围**：仅 TS8001 SDK 1.x 启用 BLE 时强制 BBTIME 检测。TS8001 SDK 2.x 不强制，TS8100 全版本不添加 BBTIME。 以下示例仅用于 TS8001 SDK 1.x BLE。环境干扰（强电磁场、电源纹波、ESD 等）可能导致 BLE 基带定时器停振，BLE 协议栈卡死。可在主循环中加入 BLE 存活检测函数，发现异常后自动复位恢复：
 
 ```c
 void task_check_ble_is_working(void)
