@@ -87,7 +87,7 @@ for (let i = 1; i <= 30; i++) {
 
 for (const file of ['AGENTS.md', 'WORKFLOW.md', 'GPT_REMOTE.md', 'cordis.patch.yml',
   'install.ps1', 'check_preset_patch.mjs', 'scripts/audit-app.cjs',
-  'scripts/check-plugin.cjs', 'scripts/test-audit.cjs', '.npmignore']) {
+  'scripts/check-plugin.cjs', 'scripts/test-audit.cjs']) {
   requireFile(file);
 }
 
@@ -132,14 +132,25 @@ function walk(dir) {
       } else {
         walk(full);
       }
-    } else if (/\.py[co]$/.test(entry.name)) {
+    } else if (/\.py[cod]$/.test(entry.name)) {
       cacheEntries.push(full);
     }
   }
 }
-walk(root);
-const npmIgnore = read('.npmignore');
-if (!npmIgnore.includes('__pycache__/') || !npmIgnore.includes('*.py[cod]') || !npmIgnore.includes('.pytest_cache/')) errors.push('npm package cache exclusions are incomplete');
+// npm excludes .npmignore from the published archive.
+const sourceCheckout = fs.existsSync(path.join(root, '.git'));
+const ignorePresent = fs.existsSync(path.join(root, '.npmignore'));
+if (sourceCheckout && !ignorePresent) errors.push('source checkout missing .npmignore');
+if (ignorePresent) {
+  const excludes = read('.npmignore').split('\n').map(line => line.trim());
+  for (const pattern of ['__pycache__/', '*.py[cod]', '.pytest_cache/']) {
+    if (!excludes.includes(pattern)) errors.push('missing npm exclusion: ' + pattern);
+  }
+}
+if (!sourceCheckout) {
+  walk(root);
+  for (const entry of cacheEntries) errors.push('unexpected package cache: ' + path.relative(root, entry));
+}
 
 if (errors.length) {
   console.error(errors.map((error) => 'FAIL: ' + error).join('\n'));

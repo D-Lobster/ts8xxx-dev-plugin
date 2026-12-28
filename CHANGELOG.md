@@ -2,6 +2,10 @@
 
 版本号与本插件 workflow.manifest.json 的 workflow_version 保持一致.
 
+## 2.2.15
+
+- 源码自检核对 .npmignore，安装后直接检查包内缓存和文件完整性。
+
 ## 2.2.14
 
 - 项目状态只维护工程根目录的 PROJECT_HANDOFF.md。先读后合并进度、决策和待办，写后回读核验。保留已有 README 和历史文件，不自动创建或更新其他状态文档。
