@@ -61,7 +61,7 @@ prebuilt/examples → implement/integrate → build 0/0
 ### 建立项目
 
 1. `create_project.ps1` 创建目标项目，不在规范仓库内直接开发业务固件。
-2. 检查生成文件，初始化项目 `PROGRESS.md/TODO.md/MEMORY.md/context/`。
+2. 检查生成文件。项目状态只维护工程根目录的 PROJECT_HANDOFF.md。先读后合并进度、决策和待办，写后回读核验。保留已有 README 和历史文件，不自动创建或更新其他状态文档。
 3. 创建功能分支；直接使用 `main/master` 需要用户明确授权。
 4. 不加业务代码先运行基线 build，要求 0/0 和新鲜 HEX/BIN。
 5. 有硬件时先用最小测试确认供电、下载、日志及关键外设；无硬件时记录限制。
@@ -91,7 +91,7 @@ prebuilt/examples → implement/integrate → build 0/0
 
 ## 状态与边界
 
-状态只写目标项目的 `PROGRESS.md`、`TODO.md`、`MEMORY.md`、`context/`、`reports/`、
+状态只写目标项目的 `PROJECT_HANDOFF.md`、`context/`、`reports/`、
 `logs/`。没有硬件时使用 `PENDING_HARDWARE/[待硬件验证]`；绝不把静态检查当作真机成功。
 
 用户说暂停时立即停止。测试烧录可直接进行；仅模块正式完成、准备提交/交付或用户明确要求时，

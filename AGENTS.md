@@ -51,7 +51,7 @@ High-risk protocol, ISR, Flash, sleep-state, shared-state or public-interface ch
 
 - Keep the target SDK read-only; inspect its actual headers, examples and integrated modules before implementing drivers.
 - Keep customer firmware, source code, logs, credentials and project-specific files out of this public plugin repository.
-- Persist project state and handoffs in the target project, not in this plugin package or chat memory.
+- Merge project status, decisions and tasks into PROJECT_HANDOFF.md at the project root. Preserve existing README and historical files. Do not create separate status documents.
 - Use a feature branch by default. Commit, push and publish only within the user's explicit authorization and report the exact evidence and resulting revision.
 
 

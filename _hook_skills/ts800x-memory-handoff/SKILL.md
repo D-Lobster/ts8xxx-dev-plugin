@@ -27,7 +27,7 @@ description: TS800X 项目内重要状态持久化、上下文风险预警与跨
 
 AMBER 时：
 1. 在安全工作边界保存当前检查点；
-2. 更新项目 PROGRESS.md、TODO.md、MEMORY.md 和必要的 context/ 产物；
+2. 核对工程现状、已有交接记录和必要的 context/ 证据；
 3. 立即生成或更新 PROJECT_HANDOFF.md，不要等到 RED；
 4. 同时生成可复制的新会话接管提示词，并提醒用户建议准备切换新会话。
 
@@ -49,9 +49,6 @@ AMBER 时：
 
     <project>/
     ├── PROJECT_HANDOFF.md
-    ├── PROGRESS.md
-    ├── TODO.md
-    ├── MEMORY.md
     └── context/
         ├── module_status.json
         ├── code_map.yaml
@@ -72,7 +69,7 @@ AMBER 时：
 
 1. 先验证输入产物存在且可解析。
 2. 写入本阶段产物后重新读取，验证 JSON/Markdown 非空。
-3. 同步更新 PROGRESS.md；重要决策写 MEMORY.md，未完成项写 TODO.md。
+3. 项目状态只维护工程根目录的 PROJECT_HANDOFF.md。先读后合并进度、决策和待办，写后回读核验。保留已有 README 和历史文件，不自动创建或更新其他状态文档。
 4. 状态为 PASS 时必须附实际命令、退出码或硬件证据；推测不能作为 evidence。
 5. 无硬件时使用 PENDING_HARDWARE，不能伪装成 PASS。
 6. 下一宿主从项目文件恢复，不依赖聊天历史或 Claude/Codex/Pi 私有缓存。

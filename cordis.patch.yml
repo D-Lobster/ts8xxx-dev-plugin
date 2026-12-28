@@ -66,7 +66,7 @@
                 R20 GPIO2 禁 PWM 仅 TS8001；R22 统一时基仅 SDK 1.x；R27 仅 TS8001 SDK 1.x 启用 BLE 时强制 BBTIME 检测。TS8001 SDK 2.x 不强制，TS8100 全版本不添加 BBTIME。R30 所有 TS8XXX 应用构建仅开启 SDK 的 WDT 宏 TS_EN_WDG，已开启则不改。保持初始化、喂狗逻辑、时间参数和其他代码不变。R23 不跨页，优先四字节对齐；R28 按目标 RAM/map/保留区；R29 SDK 1.x 强制 -O1 无单文件覆盖，SDK 2.0 不限等级，必要时参考范例。共享变量并发安全通用，改优化配置后 Rebuild 核对实际参数。
                 编译需 0 Error / 0 Warning 且产物新鲜非空；无真机日志不得声称硬件成功，
                 无硬件时写结构化 [待硬件验证]（含测试步骤与验收标准）；
-                状态写入目标项目 PROGRESS.md/TODO.md/MEMORY.md/context/，交接用 context/handoffs/；
+                项目状态只维护工程根目录的 PROJECT_HANDOFF.md。先读后合并进度、决策和待办，写后回读核验。保留已有 README 和历史文件，不自动创建或更新其他状态文档。交接用 context/handoffs/；
                 默认在功能分支工作；用户说暂停时立即停止并汇报当前清单。
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'

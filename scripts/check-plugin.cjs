@@ -145,5 +145,17 @@ if (errors.length) {
   console.error(errors.map((error) => 'FAIL: ' + error).join('\n'));
   process.exitCode = 1;
 } else {
+  const base = require('node:path').resolve(__dirname, '..');
+  const io = require('node:fs');
+  const checkStatusFiles = (rel) => {
+    const full = require('node:path').join(base, rel);
+    const oldName = /\b(?:memory|progress|todo)(?:_template)?[.]md\b/i;
+    if (oldName.test(rel)) throw Error(rel);
+    if (io.statSync(full).isDirectory()) {
+      for (const child of io.readdirSync(full)) checkStatusFiles(rel + '/' + child);
+    } else if (/[.](md|yml|json)$/i.test(rel) && oldName.test(io.readFileSync(full, 'utf8'))) throw Error(rel);
+  };
+  for (const file of require('../package.json').files) checkStatusFiles(file);
+  io.accessSync(base + '/TEMPLATES/PROJECT_HANDOFF_TEMPLATE.md');
   console.log('PASS: version, 27 DSH skills, hooks, R01-R30, package entries, host docs, SDK matrix and UART cleanup');
 }

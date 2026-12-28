@@ -124,7 +124,7 @@ npm run test:app-audit
 | `AGENTS.md` / `WORKFLOW.md` | DSH 会话规则与开发流程 |
 | `GPT_REMOTE.md` | ChatGPT 远程开发接入与环境配置说明 |
 | `RULES/` | R01-R30 编码规范和终审清单 |
-| `TEMPLATES/` | PROGRESS / TODO / MEMORY 模板 |
+| `TEMPLATES/` | PROJECT_HANDOFF.md 单文件交接模板 |
 | `_hook_skills/` | 27 个技能及其脚本、参考资料 |
 | `scripts/` | 插件一致性检查和 APP 审计工具 |
 | `install.ps1` | 独立安装、校验和卸载脚本 |

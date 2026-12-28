@@ -68,5 +68,5 @@ P0/P1 必须阻断；P2 是否阻断要结合验收标准并明确理由。PENDI
 - 需求覆盖矩阵；
 - 下一步。
 
-保存为 `context/handoffs/<scope>/review_result.json`，重新解析后更新 `PROGRESS.md`。
+保存为 `context/handoffs/<scope>/review_result.json`，重新解析后更新 `PROJECT_HANDOFF.md`。
 终审本身不修改代码；有发现则返回实现阶段，修复后重新跑构建、依赖、测试和终审。

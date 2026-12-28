@@ -2,6 +2,11 @@
 
 版本号与本插件 workflow.manifest.json 的 workflow_version 保持一致.
 
+## 2.2.14
+
+- 项目状态只维护工程根目录的 PROJECT_HANDOFF.md。先读后合并进度、决策和待办，写后回读核验。保留已有 README 和历史文件，不自动创建或更新其他状态文档。
+- R27 仅 TS8001 SDK 1.x BLE 强制检测，TS8100 不添加 BBTIME。R30 只开启 TS_EN_WDG。
+
 ## 2.2.13
 
 - FAQ 2.9 Q5：增加 TS8001 SDK 1.6.4 透传 UART RX 921600 丢字节的排查、FIFO 接收回调修改及验证范围。

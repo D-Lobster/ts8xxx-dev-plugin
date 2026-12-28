@@ -73,7 +73,7 @@ description: TS800X L2 独立模块设计、实现与工程集成。日常按用
 }
 ```
 
-写后重新解析 JSON，并同步项目 `PROGRESS.md`。
+写后重新解析 JSON，并同步项目 `PROJECT_HANDOFF.md`。
 
 ## 退出条件
 

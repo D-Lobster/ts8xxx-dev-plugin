@@ -34,7 +34,7 @@ AI 按实际影响和风险自动选级，不按行数、不要求用户手选�
 
 ### 已有项目与文档
 
-先保护用户改动，读取相关代码；L1 不强制 Code Map、基线编译或全工程依赖报告。L2 依据公共接口、协议、时序、低功耗等风险检查调用链，必要时基线或专项依赖；L3 系统基线、模块边界和系统依赖必须明确。移植遵 R25。L1 不强制生成 PROGRESS/TODO/MEMORY 或 handoff；L2 重要节点记录，设计/Code Map/handoff 按需；L3 保留需求、架构、模块验收和项目状态。正式验收保留必要构建、依赖、测试与终审证据。
+先保护用户改动，读取相关代码；L1 不强制 Code Map、基线编译或全工程依赖报告。L2 依据公共接口、协议、时序、低功耗等风险检查调用链，必要时基线或专项依赖；L3 系统基线、模块边界和系统依赖必须明确。移植遵 R25。L1 不强制生成 PROJECT_HANDOFF.md；L2 重要节点记录，设计/Code Map/handoff 按需；L3 保留需求、架构、模块验收和项目状态。正式验收保留必要构建、依赖、测试与终审证据。
 
 ### 执行终点（适用于所有开发等级）
 
@@ -134,7 +134,7 @@ LED/按键/马达等仍需人工观察。
 状态文件维护在**目标项目**根目录（非本仓库）：
 
 ```
-PROGRESS.md   TODO.md   MEMORY.md   context/   reports/   logs/
+PROJECT_HANDOFF.md   context/   reports/   logs/
 ```
 
 按等级与实际需要维护；L1 不强制建档。声称已交接或正式完成时，所需证据必须存在且可解析。
@@ -143,3 +143,5 @@ PROGRESS.md   TODO.md   MEMORY.md   context/   reports/   logs/
 ## Notify 长包断连故障的 FAQ 路由
 
 遇到 Notify 长包/连续发送返回 `-12`，Central 突然断电或无线失联，supervision timeout 后未进入 `GAPEVT_DISCONNECTED`、ADV 不恢复且 UART 仍运行时，必须检索 `ts800x-faq` 的 FAQ 2.14。先核对目标 SDK 的 errno、共享 BLE buffer pool、ACL TX 与 HCI Disconnect Complete 事件分发；证据匹配后，优先建议在现有 `userSimpleProfile_Notify()`（或等价公共 Notify 入口）内完成连接/MTU/pool/ACL/非阻塞退避保护，不要求新增自定义 `.h` 或辅助函数。上层必须保留 `-EAGAIN` 对应的 pending 数据，禁止忙等或丢弃。V1.6.4 案例参数不得跨 SDK 直接套用，按 FAQ 2.14 重新核实。
+
+项目状态只维护工程根目录的 PROJECT_HANDOFF.md。先读后合并进度、决策和待办，写后回读核验。保留已有 README 和历史文件，不自动创建或更新其他状态文档。

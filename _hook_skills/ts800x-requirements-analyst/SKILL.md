@@ -40,4 +40,4 @@ description: 将 TS800X 自然语言需求转成可验证规格：行为、硬�
 
 写入 `<project>/context/handoffs/requirements.md`，至少包括范围、非范围、硬件表、状态/事件、
 功能需求、非功能需求、错误路径、验收矩阵、假设和未决问题。写后重新读取确认非空，并同步
-`PROGRESS.md`。只有阻断项已确认后才交给 `ts800x-architect`。
+`PROJECT_HANDOFF.md`。只有阻断项已确认后才交给 `ts800x-architect`。
